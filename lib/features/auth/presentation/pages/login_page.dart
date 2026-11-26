@@ -4,6 +4,7 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/custom_textfield.dart';
 import 'register_page.dart';
+import '../../../discovery/presentation/pages/main_navigation_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -26,10 +27,10 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _handleLogin() {
-    if (_formKey.currentState!.validate()) {
-      // TODO: Panggil AuthController.login()
-      debugPrint('Login dengan: ${_emailController.text}');
-    }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const MainNavigationPage()),
+    );
   }
 
   void _goToRegister() {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:myjodoh/features/auth/presentation/pages/complete_profile_page.dart';
 
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/custom_button.dart';
@@ -28,9 +29,9 @@ class _RegisterPageState extends State<RegisterPage> {
 
   void _handleRegister() {
     if (_formKey.currentState!.validate()) {
-      // TODO: Panggil AuthController.register()
-      debugPrint(
-        'Register: ${_nameController.text} - ${_emailController.text}',
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const CompleteProfilePage()),
       );
     }
   }
