@@ -12,17 +12,17 @@ class SplashPage extends StatefulWidget {
   State<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
+class _SplashPageState extends State<SplashPage>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _scaleAnimation;
-  late AnimationController _rainController;
-  late List<_HeartParticle> _particles;
+  late List<_ScatteredHeart> _hearts;
 
   @override
   void initState() {
     super.initState();
 
-    // 1. Animasi denyut halus untuk logo utama
+    // Animasi denyut halus HANYA untuk logo utama di tengah
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -32,22 +32,27 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
-    // 2. Animasi latar belakang ringan (12 partikel saja)
-    final random = Random();
-    _particles = List.generate(12, (_) {
-      return _HeartParticle(
-        x: random.nextDouble(),
-        y: random.nextDouble(),
-        size: random.nextDouble() * 10 + 12,
-        speed: random.nextDouble() * 0.5 + 0.5,
-        opacity: random.nextDouble() * 0.25 + 0.1,
-      );
-    });
+    // Generate 18 hati diam dengan posisi, ukuran, dan kemiringan acak
+    final random = Random(42); // Seed tetap agar komposisinya selalu estetik
+    _hearts = [];
+    while (_hearts.length < 18) {
+      final x = random.nextDouble() * 0.9 + 0.05; // Margin 5% dari tepi
+      final y = random.nextDouble() * 0.9 + 0.05;
 
-    _rainController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 5),
-    )..repeat();
+      // Hindari area tengah tempat logo & teks "MyJodoh" berada
+      final isNearCenter = (x > 0.22 && x < 0.78) && (y > 0.40 && y < 0.60);
+      if (isNearCenter) continue;
+
+      _hearts.add(
+        _ScatteredHeart(
+          x: x,
+          y: y,
+          size: random.nextDouble() * 14 + 12, // Ukuran bervariasi 12 - 26
+          angle: (random.nextDouble() - 0.5) * 1.4, // Miring acak kiri/kanan
+          opacity: random.nextDouble() * 0.16 + 0.08, // Soft & tidak norak
+        ),
+      );
+    }
 
     _checkAuthStatus();
   }
@@ -58,36 +63,54 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const LoginPage()),
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 800),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const LoginPage(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeInOut,
+            ),
+            child: child,
+          );
+        },
+      ),
     );
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
-    _rainController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-          // LAYER 1: CustomPainter (Sangat ringan karena menggambar langsung ke GPU)
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _HeartRainPainter(
-                particles: _particles,
-                animation: _rainController,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white,
+              Color(0xFFFFF0F3), // Gradasi pink lembut
+            ],
+          ),
+        ),
+        child: Stack(
+          children: [
+            // LAYER 1: Pattern hati diam tersebar acak (Statis)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _StaticHeartsPainter(hearts: _hearts),
               ),
             ),
-          ),
 
-          // LAYER 2: Logo & Nama Aplikasi (Diisolasi dengan RepaintBoundary)
-          Center(
-            child: RepaintBoundary(
+            // LAYER 2: Logo utama berdenyut + teks estetik di tengah
+            Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -111,54 +134,49 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _HeartParticle {
+class _ScatteredHeart {
   final double x;
   final double y;
   final double size;
-  final double speed;
+  final double angle;
   final double opacity;
 
-  _HeartParticle({
+  _ScatteredHeart({
     required this.x,
     required this.y,
     required this.size,
-    required this.speed,
+    required this.angle,
     required this.opacity,
   });
 }
 
-class _HeartRainPainter extends CustomPainter {
-  final List<_HeartParticle> particles;
-  final Animation<double> animation;
+class _StaticHeartsPainter extends CustomPainter {
+  final List<_ScatteredHeart> hearts;
 
-  _HeartRainPainter({required this.particles, required this.animation})
-    : super(repaint: animation);
+  _StaticHeartsPainter({required this.hearts});
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..style = PaintingStyle.fill;
 
-    for (final p in particles) {
-      final progress = (p.y + animation.value * p.speed) % 1.0;
-      final dx =
-          p.x * size.width + sin(progress * 2 * pi) * 15; // Goyang lembut
-      final dy = progress * (size.height + 40) - 20;
+    for (final h in hearts) {
+      final dx = h.x * size.width;
+      final dy = h.y * size.height;
 
-      paint.color = const Color(0xFFFF4D6D).withValues(alpha: p.opacity);
+      paint.color = const Color(0xFFFF4D6D).withValues(alpha: h.opacity);
 
       canvas.save();
       canvas.translate(dx, dy);
-      canvas.rotate(sin(progress * 2 * pi) * 0.4); // Miring kanan-kiri halus
+      canvas.rotate(h.angle);
 
-      // Gambar bentuk hati menggunakan Path kanvas (jauh lebih ringan dari Widget Icon)
-      final s = p.size;
+      final s = h.size;
       final path = Path()
         ..moveTo(0, s * 0.3)
         ..cubicTo(-s * 0.5, -s * 0.3, -s, s * 0.1, 0, s * 0.8)
@@ -170,5 +188,5 @@ class _HeartRainPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _HeartRainPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _StaticHeartsPainter oldDelegate) => false;
 }
