@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'login_page.dart';
 
@@ -22,7 +21,6 @@ class _SplashPageState extends State<SplashPage>
   void initState() {
     super.initState();
 
-    // Animasi denyut halus HANYA untuk logo utama di tengah
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -32,14 +30,12 @@ class _SplashPageState extends State<SplashPage>
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
-    // Generate 18 hati diam dengan posisi, ukuran, dan kemiringan acak
-    final random = Random(42); // Seed tetap agar komposisinya selalu estetik
+    final random = Random(42);
     _hearts = [];
     while (_hearts.length < 18) {
-      final x = random.nextDouble() * 0.9 + 0.05; // Margin 5% dari tepi
+      final x = random.nextDouble() * 0.9 + 0.05;
       final y = random.nextDouble() * 0.9 + 0.05;
 
-      // Hindari area tengah tempat logo & teks "MyJodoh" berada
       final isNearCenter = (x > 0.22 && x < 0.78) && (y > 0.40 && y < 0.60);
       if (isNearCenter) continue;
 
@@ -47,9 +43,9 @@ class _SplashPageState extends State<SplashPage>
         _ScatteredHeart(
           x: x,
           y: y,
-          size: random.nextDouble() * 14 + 12, // Ukuran bervariasi 12 - 26
-          angle: (random.nextDouble() - 0.5) * 1.4, // Miring acak kiri/kanan
-          opacity: random.nextDouble() * 0.16 + 0.08, // Soft & tidak norak
+          size: random.nextDouble() * 14 + 12,
+          angle: (random.nextDouble() - 0.5) * 1.4,
+          opacity: random.nextDouble() * 0.16 + 0.08,
         ),
       );
     }
@@ -94,22 +90,17 @@ class _SplashPageState extends State<SplashPage>
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Colors.white,
-              Color(0xFFFFF0F3), // Gradasi pink lembut
-            ],
+            stops: [0.0, 0.55, 1.0],
+            colors: [Colors.white, Color(0xFFFFE5EC), Color(0xFFFFCCD5)],
           ),
         ),
         child: Stack(
           children: [
-            // LAYER 1: Pattern hati diam tersebar acak (Statis)
             Positioned.fill(
               child: CustomPaint(
                 painter: _StaticHeartsPainter(hearts: _hearts),
               ),
             ),
-
-            // LAYER 2: Logo utama berdenyut + teks estetik di tengah
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -123,11 +114,12 @@ class _SplashPageState extends State<SplashPage>
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
+                  const Text(
                     'MyJodoh',
-                    style: GoogleFonts.pacifico(
+                    style: TextStyle(
+                      fontFamily: 'Pacifico',
                       fontSize: 38,
-                      color: const Color(0xFFFF4D6D),
+                      color: Color(0xFFFF4D6D),
                       letterSpacing: 1.2,
                     ),
                   ),

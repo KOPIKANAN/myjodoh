@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/custom_button.dart';
@@ -48,10 +47,8 @@ class _LoginPageState extends State<LoginPage> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Colors.white,
-              Color(0xFFFFF0F3), // Gradasi pink lembut
-            ],
+            stops: [0.0, 0.55, 1.0],
+            colors: [Colors.white, Color(0xFFFFE5EC), Color(0xFFFFCCD5)],
           ),
         ),
         child: SafeArea(
@@ -63,40 +60,41 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
+                    const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.favorite_rounded,
                           size: 38,
                           color: Color(0xFFFF4D6D),
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         Text(
                           'MyJodoh',
-                          style: GoogleFonts.pacifico(
+                          style: TextStyle(
+                            fontFamily: 'Pacifico',
                             fontSize: 32,
-                            color: const Color(0xFFFF4D6D),
+                            color: Color(0xFFFF4D6D),
                             letterSpacing: 1.1,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 22),
-                    Text(
+                    const Text(
                       'Selamat Datang Kembali',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.quicksand(
+                      style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF2D3142),
+                        color: Color(0xFF2D3142),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Masuk untuk mulai menemukan pasangan terbaikmu',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.quicksand(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: Colors.grey.shade600,
@@ -132,7 +130,7 @@ class _LoginPageState extends State<LoginPage> {
                       children: [
                         Text(
                           'Belum punya akun? ',
-                          style: GoogleFonts.quicksand(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: Colors.grey.shade700,
@@ -140,11 +138,11 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         GestureDetector(
                           onTap: _goToRegister,
-                          child: Text(
+                          child: const Text(
                             'Daftar Sekarang',
-                            style: GoogleFonts.quicksand(
+                            style: TextStyle(
                               fontSize: 14,
-                              color: const Color(0xFFFF4D6D),
+                              color: Color(0xFFFF4D6D),
                               fontWeight: FontWeight.w700,
                             ),
                           ),

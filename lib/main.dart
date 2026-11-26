@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'features/auth/presentation/pages/splash_page.dart';
 
@@ -17,7 +16,7 @@ class MyJodohApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFFF4D6D)),
-        fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
+        fontFamily: 'Quicksand',
         useMaterial3: true,
       ),
       home: const SplashPage(),
