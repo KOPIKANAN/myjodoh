@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'discovery_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({super.key});
+  final bool showTutorial;
+
+  const MainNavigationPage({super.key, this.showTutorial = false});
 
   @override
   State<MainNavigationPage> createState() => _MainNavigationPageState();
@@ -11,17 +13,22 @@ class MainNavigationPage extends StatefulWidget {
 
 class _MainNavigationPageState extends State<MainNavigationPage> {
   int _currentIndex = 0;
+  late final List<Widget> _pages;
 
-  final List<Widget> _pages = [
-    const DiscoveryPage(),
-    const Center(child: Text('Halaman Matches & Chat (Next)')),
-    const Center(child: Text('Halaman Profil Saya (Next)')),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _pages = [
+      DiscoveryPage(initialShowTutorial: widget.showTutorial),
+      const Center(child: Text('Halaman Matches & Chat (Next)')),
+      const Center(child: Text('Halaman Profil Saya (Next)')),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_currentIndex],
+      body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,

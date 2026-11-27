@@ -29,7 +29,9 @@ class _LoginPageState extends State<LoginPage> {
   void _handleLogin() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const MainNavigationPage()),
+      MaterialPageRoute(
+        builder: (context) => const MainNavigationPage(showTutorial: true),
+      ),
     );
   }
 

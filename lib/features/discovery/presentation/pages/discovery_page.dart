@@ -1,19 +1,19 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/candidate_profile.dart';
 
 class DiscoveryPage extends StatefulWidget {
-  const DiscoveryPage({super.key});
+  final bool initialShowTutorial;
+
+  const DiscoveryPage({super.key, this.initialShowTutorial = false});
 
   @override
   State<DiscoveryPage> createState() => _DiscoveryPageState();
 }
 
 class _DiscoveryPageState extends State<DiscoveryPage> {
-  final List<CandidateProfile> _candidates = [
-    const CandidateProfile(
+  final List<CandidateProfile> _initialCandidates = const [
+    CandidateProfile(
       id: '1',
       name: 'Nadia Putri',
       age: 22,
@@ -24,7 +24,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
       cardColor: Color(0xFFFF758F),
       isMutualLike: true,
     ),
-    const CandidateProfile(
+    CandidateProfile(
       id: '2',
       name: 'Clarissa Wijaya',
       age: 21,
@@ -35,7 +35,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
       cardColor: Color(0xFFFF8FA3),
       isMutualLike: false,
     ),
-    const CandidateProfile(
+    CandidateProfile(
       id: '3',
       name: 'Alya Rahma',
       age: 23,
@@ -48,8 +48,24 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     ),
   ];
 
-  Offset _dragOffset = Offset.zero;
+  late List<CandidateProfile> _candidates;
+  double _dragDx = 0.0;
   bool _isDragging = false;
+  late bool _showTutorial;
+
+  @override
+  void initState() {
+    super.initState();
+    _candidates = List.from(_initialCandidates);
+    _showTutorial = widget.initialShowTutorial;
+  }
+
+  void _resetCandidates() {
+    setState(() {
+      _candidates = List.from(_initialCandidates);
+      _dragDx = 0.0;
+    });
+  }
 
   void _onPanStart(DragStartDetails details) {
     setState(() => _isDragging = true);
@@ -57,18 +73,18 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
 
   void _onPanUpdate(DragUpdateDetails details) {
     setState(() {
-      _dragOffset += details.delta;
+      _dragDx += details.delta.dx;
     });
   }
 
   void _onPanEnd(DragEndDetails details) {
     setState(() => _isDragging = false);
-    if (_dragOffset.dx > 110) {
+    if (_dragDx > 100) {
       _swipeRight();
-    } else if (_dragOffset.dx < -110) {
+    } else if (_dragDx < -100) {
       _swipeLeft();
     } else {
-      setState(() => _dragOffset = Offset.zero);
+      setState(() => _dragDx = 0.0);
     }
   }
 
@@ -76,7 +92,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     if (_candidates.isEmpty) return;
     setState(() {
       _candidates.removeAt(0);
-      _dragOffset = Offset.zero;
+      _dragDx = 0.0;
     });
   }
 
@@ -85,7 +101,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     final likedUser = _candidates.first;
     setState(() {
       _candidates.removeAt(0);
-      _dragOffset = Offset.zero;
+      _dragDx = 0.0;
     });
 
     if (likedUser.isMutualLike) {
@@ -96,6 +112,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   void _showMatchDialog(CandidateProfile matchedUser) {
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (context) => Dialog(
         backgroundColor: Colors.transparent,
         child: Container(
@@ -157,7 +174,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: Text(
-                  'Lanjut Cari Pasangan',
+                  'Lanjut Cari Teman',
                   style: TextStyle(
                     color: Colors.grey.shade600,
                     fontWeight: FontWeight.w600,
@@ -173,120 +190,385 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.0, 0.55, 1.0],
-          colors: [Colors.white, Color(0xFFFFE5EC), Color(0xFFFFCCD5)],
-        ),
-      ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            // Header Logo
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(
-                    Icons.favorite_rounded,
-                    color: Color(0xFFFF4D6D),
-                    size: 28,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'MyJodoh',
-                    style: TextStyle(
-                      fontFamily: 'Pacifico',
-                      fontSize: 26,
-                      color: Color(0xFFFF4D6D),
-                    ),
-                  ),
-                ],
-              ),
+    return Stack(
+      children: [
+        // LAYER UTAMA HALAMAN DISCOVERY
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.0, 0.55, 1.0],
+              colors: [Colors.white, Color(0xFFFFE5EC), Color(0xFFFFCCD5)],
             ),
-
-            // Area Tumpukan Kartu Swipe
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                child: _candidates.isEmpty
-                    ? _buildEmptyState()
-                    : Stack(
-                        alignment: Alignment.center,
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                // Header Logo Rata Kiri + Tombol Bantuan (?) di Kanan
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
                         children: [
-                          if (_candidates.length > 1)
-                            Transform.scale(
-                              scale: 0.94,
-                              child: _buildProfileCard(_candidates[1], false),
-                            ),
-                          GestureDetector(
-                            onPanStart: _onPanStart,
-                            onPanUpdate: _onPanUpdate,
-                            onPanEnd: _onPanEnd,
-                            child: AnimatedContainer(
-                              duration: _isDragging
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 250),
-                              transform: Matrix4.identity()
-                                ..translateByDouble(
-                                  _dragOffset.dx,
-                                  _dragOffset.dy,
-                                  0,
-                                  1,
-                                )
-                                ..rotateZ(_dragOffset.dx * 0.0008 * pi),
-                              child: _buildProfileCard(_candidates[0], true),
+                          Icon(
+                            Icons.favorite_rounded,
+                            color: Color(0xFFFF4D6D),
+                            size: 28,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'MyJodoh',
+                            style: TextStyle(
+                              fontFamily: 'Pacifico',
+                              fontSize: 26,
+                              color: Color(0xFFFF4D6D),
                             ),
                           ),
                         ],
                       ),
-              ),
-            ),
+                      IconButton(
+                        onPressed: () => setState(() => _showTutorial = true),
+                        tooltip: 'Cara Penggunaan',
+                        icon: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFFF4D6D)
+                                  .withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.question_mark_rounded,
+                            size: 18,
+                            color: Color(0xFFFF4D6D),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
 
-            // Tombol Aksi Pass & Like di Bawah
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20, top: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _buildActionButton(
-                    icon: Icons.close_rounded,
-                    color: Colors.grey.shade600,
-                    size: 62,
-                    iconSize: 32,
-                    onTap: _swipeLeft,
+                // Area Kartu Swipe Lurus Kanan-Kiri
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 8,
+                    ),
+                    child: _candidates.isEmpty
+                        ? _buildEmptyState()
+                        : Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              if (_candidates.length > 1)
+                                Transform.scale(
+                                  scale: 0.95,
+                                  child: _buildProfileCard(
+                                    _candidates[1],
+                                    false,
+                                  ),
+                                ),
+                              GestureDetector(
+                                onPanStart: _onPanStart,
+                                onPanUpdate: _onPanUpdate,
+                                onPanEnd: _onPanEnd,
+                                child: AnimatedContainer(
+                                  duration: _isDragging
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 220),
+                                  curve: Curves.easeOut,
+                                  transform: Matrix4.translationValues(
+                                    _dragDx,
+                                    0,
+                                    0,
+                                  ),
+                                  child: _buildProfileCard(
+                                    _candidates[0],
+                                    true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
-                  const SizedBox(width: 32),
-                  _buildActionButton(
-                    icon: Icons.favorite_rounded,
-                    color: const Color(0xFFFF4D6D),
-                    size: 68,
-                    iconSize: 34,
-                    onTap: _swipeRight,
+                ),
+
+                // Tombol Aksi di Bawah dengan Keterangan Jelas
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16, top: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildActionButton(
+                        icon: Icons.close_rounded,
+                        label: 'Lewati',
+                        color: Colors.grey.shade700,
+                        size: 60,
+                        iconSize: 30,
+                        onTap: _swipeLeft,
+                      ),
+                      const SizedBox(width: 44),
+                      _buildActionButton(
+                        icon: Icons.favorite_rounded,
+                        label: 'Suka',
+                        color: const Color(0xFFFF4D6D),
+                        size: 64,
+                        iconSize: 32,
+                        onTap: _swipeRight,
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
+        ),
+
+        // LAYER TUTORIAL OVERLAY GELAP (ALA TUTORIAL GAME)
+        if (_showTutorial) _buildTutorialOverlay(),
+      ],
+    );
+  }
+
+  Widget _buildTutorialOverlay() {
+    return Positioned.fill(
+      child: AbsorbPointer(
+        absorbing: false,
+        child: Material(
+          color: Colors.black.withValues(alpha: 0.80),
+          child: SafeArea(
+            child: Stack(
+              children: [
+                // TOMBOL X TEGAS DI KANAN ATAS (SATU-SATUNYA CARA MENUTUP)
+                Positioned(
+                  top: 16,
+                  right: 20,
+                  child: GestureDetector(
+                    onTap: () => setState(() => _showTutorial = false),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFFFF4D6D),
+                          width: 2.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            blurRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        color: Color(0xFF2D3142),
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // KONTEN PETUNJUK GANTUNG DI TENAH LAYAR
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF4D6D),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'CARA MENCARI TEMAN',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+
+                        // Petunjuk Kiri vs Kanan Berdampingan
+                        Row(
+                          children: [
+                            // Geser Kiri
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.35),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.arrow_back_rounded,
+                                        color: Colors.redAccent,
+                                        size: 30,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Text(
+                                      'GESER KIRI',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Untuk melewati\nprofil ini',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 13,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+
+                            // Geser Kanan
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF4D6D)
+                                      .withValues(alpha: 0.28),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: const Color(0xFFFF758F),
+                                    width: 1.8,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFFF4D6D),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        color: Colors.white,
+                                        size: 30,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Text(
+                                      'GESER KANAN',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Jika kamu suka &\ntertarik kenalan',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 13,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 24),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.favorite_rounded,
+                                color: Color(0xFFFF758F),
+                                size: 22,
+                              ),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Jika kalian saling geser kanan, kalian akan langsung Match & bisa mulai chat!',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        const Text(
+                          'Tekan tombol X di pojok kanan atas untuk mulai',
+                          style: TextStyle(
+                            color: Colors.white60,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildProfileCard(CandidateProfile profile, bool isTopCard) {
-    final likeOpacity = isTopCard
-        ? (_dragOffset.dx / 100).clamp(0.0, 1.0)
-        : 0.0;
-    final nopeOpacity = isTopCard
-        ? (-_dragOffset.dx / 100).clamp(0.0, 1.0)
-        : 0.0;
+    final likeOpacity = isTopCard ? (_dragDx / 90).clamp(0.0, 1.0) : 0.0;
+    final nopeOpacity = isTopCard ? (-_dragDx / 90).clamp(0.0, 1.0) : 0.0;
 
     return Container(
       width: double.infinity,
@@ -306,7 +588,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Background Foto / Ilustrasi Profil
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -326,8 +607,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                 ),
               ),
             ),
-
-            // Overlay Gradasi Hitam di Bawah agar Teks Terbaca Jelas
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -341,72 +620,74 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                 ),
               ),
             ),
-
-            // Stempel LIKE saat geser kanan
             if (likeOpacity > 0)
               Positioned(
-                top: 32,
-                left: 24,
+                top: 28,
+                left: 22,
                 child: Opacity(
                   opacity: likeOpacity,
-                  child: Transform.rotate(
-                    angle: -0.25,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.greenAccent, width: 3),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Text(
-                        'LIKE',
-                        style: TextStyle(
-                          color: Colors.greenAccent,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.favorite, color: Colors.white, size: 22),
+                        SizedBox(width: 6),
+                        Text(
+                          'SUKA',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.5,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
-
-            // Stempel NOPE saat geser kiri
             if (nopeOpacity > 0)
               Positioned(
-                top: 32,
-                right: 24,
+                top: 28,
+                right: 22,
                 child: Opacity(
                   opacity: nopeOpacity,
-                  child: Transform.rotate(
-                    angle: 0.25,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.redAccent, width: 3),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Text(
-                        'NOPE',
-                        style: TextStyle(
-                          color: Colors.redAccent,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.close, color: Colors.white, size: 22),
+                        SizedBox(width: 6),
+                        Text(
+                          'LEWATI',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.5,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
-
-            // Informasi Nama, Umur, Kota, Bio & Minat
             Positioned(
               left: 20,
               right: 20,
@@ -503,6 +784,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
 
   Widget _buildActionButton({
     required IconData icon,
+    required String label,
     required Color color,
     required double size,
     required double iconSize,
@@ -510,21 +792,35 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: 0.22),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.22),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Icon(icon, color: color, size: iconSize),
+            child: Icon(icon, color: color, size: iconSize),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -549,8 +845,25 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Cek kembali nanti untuk menemukan jodoh barumu',
+          'Cek kembali nanti untuk menemukan teman barumu',
           style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+        ),
+        const SizedBox(height: 22),
+        ElevatedButton.icon(
+          onPressed: _resetCandidates,
+          icon: const Icon(Icons.refresh_rounded, size: 20),
+          label: const Text(
+            'Muat Ulang Profil',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFFF4D6D),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
         ),
       ],
     );
