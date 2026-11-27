@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../chat/presentation/pages/matches_list_page.dart';
 import 'discovery_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
@@ -20,7 +21,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     super.initState();
     _pages = [
       DiscoveryPage(initialShowTutorial: widget.showTutorial),
-      const Center(child: Text('Halaman Matches & Chat (Next)')),
+      const MatchesListPage(),
       const Center(child: Text('Halaman Profil Saya (Next)')),
     ];
   }
@@ -64,7 +65,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             BottomNavigationBarItem(
               icon: Icon(Icons.chat_bubble_outline_rounded),
               activeIcon: Icon(Icons.chat_bubble_rounded),
-              label: 'Matches',
+              label: 'Chat',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_outline_rounded),
