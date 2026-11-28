@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../chat/presentation/pages/matches_list_page.dart';
+import '../../../profile/presentation/pages/profile_page.dart';
 import 'discovery_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
@@ -22,6 +23,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     _pages = [
       DiscoveryPage(initialShowTutorial: widget.showTutorial),
       const MatchesListPage(),
+      const ProfilePage(),
       const Center(child: Text('Halaman Profil Saya (Next)')),
     ];
   }
