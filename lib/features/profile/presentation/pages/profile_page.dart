@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../auth/presentation/pages/login_page.dart';
+import '../../../settings/presentation/pages/settings_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -10,14 +11,24 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  // Data dummy sementara (nanti otomatis terisi dari MySQL / CompleteProfilePage)
   final String _userName = 'Raka Pratama';
+  final String _city = 'Surabaya, Jawa Timur';
+  final String _age = '21 tahun';
+  final String _bio =
+      'Suka eksplor kedai kopi baru, dengerin musik akustik, dan jalan sore.';
   final List<String> _selectedTags = [
     'Kopi ☕',
     'Musik 🎵',
     'Traveling ✈️',
     'Film 🎬',
   ];
+
+  void _openSettings() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const SettingsPage()),
+    );
+  }
 
   void _showLogoutDialog() {
     showDialog(
@@ -48,7 +59,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(context); // Tutup dialog
+              Navigator.pop(context);
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const LoginPage()),
@@ -75,7 +86,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showComingSoon(String featureName) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Menu $featureName siap dihubungkan ke database'),
+        content: Text('Fitur $featureName siap dihubungkan'),
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFFFF4D6D),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -96,59 +107,37 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
           child: Column(
             children: [
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
 
               // 1. FOTO PROFIL BULAT DI TENGAH
-              Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFF4D6D)
-                              .withValues(alpha: 0.18),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFF4D6D).withValues(alpha: 0.18),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
                     ),
-                    child: const CircleAvatar(
-                      radius: 48,
-                      backgroundColor: Color(0xFFFF758F),
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 54,
-                        color: Colors.white,
-                      ),
-                    ),
+                  ],
+                ),
+                child: const CircleAvatar(
+                  radius: 48,
+                  backgroundColor: Color(0xFFFF758F),
+                  child: Icon(
+                    Icons.person_rounded,
+                    size: 54,
+                    color: Colors.white,
                   ),
-                  GestureDetector(
-                    onTap: () => _showComingSoon('Ubah Foto Profil'),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF4D6D),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      child: const Icon(
-                        Icons.camera_alt_rounded,
-                        color: Colors.white,
-                        size: 15,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // 2. NAMA PENGGUNA
               Text(
@@ -163,7 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
               const SizedBox(height: 10),
 
-              // 3. TAG MINAT KECIL DENGAN POJOK LENGKUNG (ROUNDED PILL)
+              // 3. TAG MINAT KECIL DENGAN POJOK LENGKUNG (ROUNDED)
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 6,
@@ -181,14 +170,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         color: const Color(0xFFFFB3C1),
                         width: 1,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFF4D6D)
-                              .withValues(alpha: 0.05),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
                     ),
                     child: Text(
                       tag,
@@ -202,44 +183,69 @@ class _ProfilePageState extends State<ProfilePage> {
                 }).toList(),
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 22),
 
-              // 4. DAFTAR MENU PROFIL MINIMALIS (SEPERTI REFERENSI)
-              _buildMenuItem(
-                icon: Icons.person_rounded,
-                iconColor: const Color(0xFF2EC4B6),
-                iconBgColor: const Color(0xFFE0F7F5),
-                title: 'Data Pribadi',
-                onTap: () => _showComingSoon('Data Pribadi'),
+              // 4. TIGA TOMBOL AKSI SEJAJAR (PASANG FOTO, UBAH INFO, PENGATURAN)
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildQuickActionButton(
+                      icon: Icons.add_a_photo_rounded,
+                      label: 'Pasang Foto',
+                      onTap: () => _showComingSoon('Pasang Foto'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildQuickActionButton(
+                      icon: Icons.edit_rounded,
+                      label: 'Ubah Info',
+                      onTap: () => _showComingSoon('Ubah Info'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildQuickActionButton(
+                      icon: Icons.settings_rounded,
+                      label: 'Pengaturan',
+                      onTap: _openSettings,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              _buildMenuItem(
-                icon: Icons.tune_rounded,
-                iconColor: const Color(0xFFFF9F1C),
-                iconBgColor: const Color(0xFFFFF3E0),
-                title: 'Preferensi Pencarian',
-                onTap: () => _showComingSoon('Preferensi Pencarian'),
-              ),
-              const SizedBox(height: 12),
-              _buildMenuItem(
-                icon: Icons.notifications_rounded,
-                iconColor: const Color(0xFFFF4D6D),
-                iconBgColor: const Color(0xFFFFE5EC),
-                title: 'Notifikasi',
-                onTap: () => _showComingSoon('Notifikasi'),
-              ),
-              const SizedBox(height: 12),
-              _buildMenuItem(
-                icon: Icons.shield_rounded,
-                iconColor: const Color(0xFF4361EE),
-                iconBgColor: const Color(0xFFE8EDFF),
-                title: 'Keamanan & Privasi',
-                onTap: () => _showComingSoon('Keamanan & Privasi'),
+
+              const SizedBox(height: 16),
+
+              // 5. KARTU BIODATA SINGKAT (TANPA POSTINGAN)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFF4D6D).withValues(alpha: 0.06),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildInfoRow(label: 'Domisili', value: _city),
+                    const Divider(height: 22, color: Color(0xFFFFF0F3)),
+                    _buildInfoRow(label: 'Usia', value: _age),
+                    const Divider(height: 22, color: Color(0xFFFFF0F3)),
+                    _buildInfoRow(label: 'Bio', value: _bio),
+                  ],
+                ),
               ),
 
               const SizedBox(height: 28),
 
-              // 5. TOMBOL LOG OUT ROUNDED LEMBUT DI BAWAH
+              // 6. TOMBOL LOG OUT
               SizedBox(
                 width: 180,
                 child: ElevatedButton.icon(
@@ -272,66 +278,71 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildMenuItem({
+  Widget _buildQuickActionButton({
     required IconData icon,
-    required Color iconColor,
-    required Color iconBgColor,
-    required String title,
+    required String label,
     required VoidCallback onTap,
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFFFF4D6D).withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              color: const Color(0xFFFF4D6D).withValues(alpha: 0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: iconBgColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: iconColor, size: 20),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF2D3142),
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8F9FA),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: Colors.grey.shade600,
+            Icon(icon, color: const Color(0xFFFF4D6D), size: 22),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF2D3142),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildInfoRow({required String label, required String value}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF2D3142),
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: Colors.grey.shade500,
+          ),
+        ),
+      ],
     );
   }
 }
