@@ -70,15 +70,23 @@ class ApiClient {
       throw Exception('Error ${response.statusCode}: Respons server kosong');
     }
 
-    final decoded = jsonDecode(response.body);
-    final data = decoded is Map<String, dynamic> ? decoded : {'data': decoded};
+    try {
+      final decoded = jsonDecode(response.body);
+      final data = decoded is Map<String, dynamic>
+          ? decoded
+          : {'data': decoded};
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return data;
-    } else {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return data;
+      } else {
+        throw Exception(
+          data['message'] ??
+              'Terjadi kesalahan pada server (${response.statusCode})',
+        );
+      }
+    } on FormatException {
       throw Exception(
-        data['message'] ??
-            'Terjadi kesalahan pada server (${response.statusCode})',
+        'Server mengembalikan halaman HTML (${response.statusCode}). Pastikan backend aktif dan baseUrl di constants.dart benar.',
       );
     }
   }

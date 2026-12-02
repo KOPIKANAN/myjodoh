@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../auth/data/datasources/auth_remote_datasource.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 import '../../../settings/presentation/pages/settings_page.dart';
+import '../../data/datasources/profile_remote_datasource.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -11,22 +13,339 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final String _userName = 'Raka Pratama';
-  final String _city = 'Surabaya, Jawa Timur';
-  final String _age = '21 tahun';
-  final String _bio =
-      'Suka eksplor kedai kopi baru, dengerin musik akustik, dan jalan sore.';
-  final List<String> _selectedTags = [
-    'Kopi ☕',
-    'Musik 🎵',
-    'Traveling ✈️',
-    'Film 🎬',
+  String _userName = 'Memuat...';
+  String _gender = '-';
+  String _city = '-';
+  int _ageNum = 20;
+  String _age = '-';
+  String _job = 'Mahasiswa / Profesional';
+  String _lookingFor = 'Hubungan Serius';
+  String _bio = '-';
+  List<String> _selectedTags = [];
+
+  final _profileDatasource = ProfileRemoteDatasource();
+  final _authDatasource = AuthRemoteDatasource();
+
+  final List<String> _allInterests = [
+    'Kopi',
+    'Traveling',
+    'Musik',
+    'Kuliner',
+    'Olahraga',
+    'Film',
+    'Buku',
+    'Fotografi',
+    'Game',
+    'Seni',
+    'Teknologi',
+    'Fashion',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMyProfile();
+  }
+
+  Future<void> _loadMyProfile() async {
+    try {
+      final data = await _profileDatasource.getMyProfile();
+      if (!mounted) return;
+      setState(() {
+        _userName = data['name'] ?? 'Pengguna MyJodoh';
+        _gender = data['gender'] ?? 'Belum diatur';
+        _ageNum = data['age'] ?? 20;
+        _age = data['age'] != null ? '${data['age']} tahun' : '-';
+        _city = data['city'] ?? '-';
+        _job = data['job'] ?? 'Mahasiswa / Profesional';
+        _lookingFor = data['looking_for'] ?? 'Hubungan Serius';
+        _bio = data['bio'] ?? '-';
+        _selectedTags = List<String>.from(data['interests'] ?? []);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
+    }
+  }
 
   void _openSettings() {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const SettingsPage()),
+    );
+  }
+
+  void _showEditInfoSheet() {
+    final nameCtrl = TextEditingController(text: _userName);
+    final ageCtrl = TextEditingController(text: _ageNum.toString());
+    final cityCtrl = TextEditingController(text: _city == '-' ? '' : _city);
+    final jobCtrl = TextEditingController(text: _job);
+    final bioCtrl = TextEditingController(text: _bio == '-' ? '' : _bio);
+    String tempLookingFor = _lookingFor;
+    final tempInterests = Set<String>.from(_selectedTags);
+    bool isSaving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            left: 22,
+            right: 22,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Ubah Info Profil',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF2D3142),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Nama Lengkap',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: ageCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Usia',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: cityCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Kota Domisili',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: jobCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Pekerjaan / Pendidikan',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      [
+                        'Hubungan Serius',
+                        'Teman Ngobrol',
+                        'Pasangan Menikah',
+                        'Lihat Nanti',
+                      ].contains(tempLookingFor)
+                      ? tempLookingFor
+                      : 'Hubungan Serius',
+                  decoration: InputDecoration(
+                    labelText: 'Tujuan Mencari Pasangan',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'Hubungan Serius',
+                      child: Text('Hubungan Serius'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Pasangan Menikah',
+                      child: Text('Pasangan Menikah'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Teman Ngobrol',
+                      child: Text('Teman Ngobrol'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Lihat Nanti',
+                      child: Text('Lihat Nanti'),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setModalState(() => tempLookingFor = val);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: bioCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: 'Bio Singkat',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Minat & Hobi',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF2D3142),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _allInterests.map((tag) {
+                    final selected = tempInterests.contains(tag);
+                    return FilterChip(
+                      label: Text(tag),
+                      selected: selected,
+                      showCheckmark: false,
+                      selectedColor: const Color(0xFFFF4D6D),
+                      backgroundColor: const Color(0xFFFFF0F3),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? Colors.white
+                            : const Color(0xFFFF4D6D),
+                      ),
+                      onSelected: (val) {
+                        setModalState(() {
+                          if (val) {
+                            tempInterests.add(tag);
+                          } else {
+                            tempInterests.remove(tag);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final updatedName = nameCtrl.text.trim();
+                          final updatedAge =
+                              int.tryParse(ageCtrl.text.trim()) ?? _ageNum;
+                          final updatedCity = cityCtrl.text.trim();
+                          final updatedJob = jobCtrl.text.trim();
+                          final updatedBio = bioCtrl.text.trim();
+                          final updatedTags = tempInterests.toList();
+
+                          setModalState(() => isSaving = true);
+                          try {
+                            await _profileDatasource.updateProfile(
+                              name: updatedName,
+                              age: updatedAge,
+                              city: updatedCity,
+                              bio: updatedBio,
+                              interests: updatedTags,
+                            );
+                            if (!mounted) return;
+                            setState(() {
+                              _userName = updatedName;
+                              _ageNum = updatedAge;
+                              _age = '$updatedAge tahun';
+                              _city = updatedCity;
+                              _job = updatedJob.isEmpty
+                                  ? 'Mahasiswa / Profesional'
+                                  : updatedJob;
+                              _lookingFor = tempLookingFor;
+                              _bio = updatedBio;
+                              _selectedTags = updatedTags;
+                            });
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Profil berhasil diperbarui!'),
+                                backgroundColor: Color(0xFFFF4D6D),
+                              ),
+                            );
+                          } catch (e) {
+                            setModalState(() => isSaving = false);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  e.toString().replaceAll('Exception: ', ''),
+                                ),
+                                backgroundColor: Colors.red.shade600,
+                              ),
+                            );
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF4D6D),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    isSaving ? 'Menyimpan...' : 'Simpan Perubahan',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -58,8 +377,9 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
+            onPressed: () async {
+              await _authDatasource.logout();
+              if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const LoginPage()),
@@ -97,182 +417,391 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
+      height: double.infinity,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: [0.0, 0.55, 1.0],
+          stops: [0.0, 0.5, 1.0],
           colors: [Colors.white, Color(0xFFFFE5EC), Color(0xFFFFCCD5)],
         ),
       ),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
-
-              // 1. FOTO PROFIL BULAT DI TENGAH
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF4D6D).withValues(alpha: 0.18),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: const CircleAvatar(
-                  radius: 48,
-                  backgroundColor: Color(0xFFFF758F),
-                  child: Icon(
-                    Icons.person_rounded,
-                    size: 54,
-                    color: Colors.white,
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 20,
                   ),
-                ),
-              ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        children: [
+                          // 1. FOTO PROFIL BULAT DI TENGAH + BADGE VERIFIKASI
+                          Stack(
+                            alignment: Alignment.bottomRight,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFFF4D6D)
+                                          .withValues(alpha: 0.2),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: const CircleAvatar(
+                                  radius: 48,
+                                  backgroundColor: Color(0xFFFF758F),
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    size: 54,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFF4D6D),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
 
-              const SizedBox(height: 14),
+                          const SizedBox(height: 12),
 
-              // 2. NAMA PENGGUNA
-              Text(
-                _userName,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF2D3142),
-                ),
-              ),
+                          // 2. NAMA PENGGUNA & STATUS AKTIF
+                          Text(
+                            _userName,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF2D3142),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF2EC4B6),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Aktif • $_city',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
 
-              const SizedBox(height: 10),
+                          const SizedBox(height: 12),
 
-              // 3. TAG MINAT KECIL DENGAN POJOK LENGKUNG (ROUNDED)
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: _selectedTags.map((tag) {
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: const Color(0xFFFFB3C1),
-                        width: 1,
+                          // 3. TAG MINAT KECIL
+                          if (_selectedTags.isNotEmpty)
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _selectedTags.map((tag) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: const Color(0xFFFFB3C1),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    tag,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFFF4D6D),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+
+                          const SizedBox(height: 18),
+
+                          // 4. TIGA TOMBOL AKSI SEJAJAR
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildQuickActionButton(
+                                  icon: Icons.add_a_photo_rounded,
+                                  label: 'Pasang Foto',
+                                  onTap: () => _showComingSoon('Pasang Foto'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _buildQuickActionButton(
+                                  icon: Icons.edit_rounded,
+                                  label: 'Ubah Info',
+                                  onTap: _showEditInfoSheet,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _buildQuickActionButton(
+                                  icon: Icons.settings_rounded,
+                                  label: 'Pengaturan',
+                                  onTap: _openSettings,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // 5. KARTU TENTANG SAYA (BIO & IDENTITAS LENGKAP)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFFF4D6D)
+                                      .withValues(alpha: 0.06),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Tentang Saya',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFFF4D6D),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                _buildInfoRow(
+                                  icon: Icons.format_quote_rounded,
+                                  label: 'Bio',
+                                  value: _bio,
+                                ),
+                                const Divider(
+                                  height: 20,
+                                  color: Color(0xFFFFF0F3),
+                                ),
+                                _buildInfoRow(
+                                  icon: Icons.location_on_outlined,
+                                  label: 'Domisili',
+                                  value: _city,
+                                ),
+                                const Divider(
+                                  height: 20,
+                                  color: Color(0xFFFFF0F3),
+                                ),
+                                _buildInfoRow(
+                                  icon: Icons.cake_outlined,
+                                  label: 'Usia & Gender',
+                                  value: '$_age • $_gender',
+                                ),
+                                const Divider(
+                                  height: 20,
+                                  color: Color(0xFFFFF0F3),
+                                ),
+                                _buildInfoRow(
+                                  icon: Icons.work_outline_rounded,
+                                  label: 'Pekerjaan / Pendidikan',
+                                  value: _job,
+                                ),
+                                const Divider(
+                                  height: 20,
+                                  color: Color(0xFFFFF0F3),
+                                ),
+                                _buildInfoRow(
+                                  icon: Icons.favorite_border_rounded,
+                                  label: 'Mencari',
+                                  value: _lookingFor,
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // 6. KARTU GALERI FOTO SAYA
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFFF4D6D)
+                                      .withValues(alpha: 0.06),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Galeri Foto',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFFF4D6D),
+                                      ),
+                                    ),
+                                    Text(
+                                      'Maks. 3 Foto',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.grey.shade500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: List.generate(3, (index) {
+                                    return Expanded(
+                                      child: Padding(
+                                        padding: EdgeInsets.only(
+                                          right: index < 2 ? 10 : 0,
+                                        ),
+                                        child: InkWell(
+                                          onTap: () =>
+                                              _showComingSoon('Pasang Foto'),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          child: Container(
+                                            height: 92,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFFF0F3),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              border: Border.all(
+                                                color: const Color(0xFFFFB3C1),
+                                                style: BorderStyle.solid,
+                                              ),
+                                            ),
+                                            child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                const Icon(
+                                                  Icons
+                                                      .add_photo_alternate_outlined,
+                                                  color: Color(0xFFFF4D6D),
+                                                  size: 24,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  'Foto ${index + 1}',
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Color(0xFFFF4D6D),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    child: Text(
-                      tag,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFFF4D6D),
+
+                      // 7. TOMBOL LOG OUT DI BAGIAN PALING BAWAH
+                      Padding(
+                        padding: const EdgeInsets.only(top: 24, bottom: 12),
+                        child: SizedBox(
+                          width: 200,
+                          child: ElevatedButton.icon(
+                            onPressed: _showLogoutDialog,
+                            icon: const Icon(Icons.logout_rounded, size: 19),
+                            label: const Text(
+                              'Log out',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFFFF4D6D),
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: const BorderSide(
+                                  color: Color(0xFFFFB3C1),
+                                  width: 1.2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
-              ),
-
-              const SizedBox(height: 22),
-
-              // 4. TIGA TOMBOL AKSI SEJAJAR (PASANG FOTO, UBAH INFO, PENGATURAN)
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildQuickActionButton(
-                      icon: Icons.add_a_photo_rounded,
-                      label: 'Pasang Foto',
-                      onTap: () => _showComingSoon('Pasang Foto'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildQuickActionButton(
-                      icon: Icons.edit_rounded,
-                      label: 'Ubah Info',
-                      onTap: () => _showComingSoon('Ubah Info'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildQuickActionButton(
-                      icon: Icons.settings_rounded,
-                      label: 'Pengaturan',
-                      onTap: _openSettings,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // 5. KARTU BIODATA SINGKAT (TANPA POSTINGAN)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF4D6D).withValues(alpha: 0.06),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildInfoRow(label: 'Domisili', value: _city),
-                    const Divider(height: 22, color: Color(0xFFFFF0F3)),
-                    _buildInfoRow(label: 'Usia', value: _age),
-                    const Divider(height: 22, color: Color(0xFFFFF0F3)),
-                    _buildInfoRow(label: 'Bio', value: _bio),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // 6. TOMBOL LOG OUT
-              SizedBox(
-                width: 180,
-                child: ElevatedButton.icon(
-                  onPressed: _showLogoutDialog,
-                  icon: const Icon(Icons.logout_rounded, size: 19),
-                  label: const Text(
-                    'Log out',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFE5EC),
-                    foregroundColor: const Color(0xFFFF4D6D),
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(
-                        color: Color(0xFFFFB3C1),
-                        width: 1.2,
-                      ),
-                    ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -320,26 +849,46 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildInfoRow({required String label, required String value}) {
-    return Column(
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF2D3142),
-            height: 1.35,
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF0F3),
+            borderRadius: BorderRadius.circular(10),
           ),
+          child: Icon(icon, size: 18, color: const Color(0xFFFF4D6D)),
         ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.grey.shade500,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF2D3142),
+                  height: 1.35,
+                ),
+              ),
+            ],
           ),
         ),
       ],

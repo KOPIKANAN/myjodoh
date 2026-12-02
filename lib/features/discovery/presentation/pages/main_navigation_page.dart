@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../../auth/presentation/pages/login_page.dart';
 import '../../../chat/presentation/pages/matches_list_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 import 'discovery_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
   final bool showTutorial;
+  final bool isGuest;
 
-  const MainNavigationPage({super.key, this.showTutorial = false});
+  const MainNavigationPage({
+    super.key,
+    this.showTutorial = false,
+    this.isGuest = false,
+  });
 
   @override
   State<MainNavigationPage> createState() => _MainNavigationPageState();
@@ -15,23 +21,32 @@ class MainNavigationPage extends StatefulWidget {
 
 class _MainNavigationPageState extends State<MainNavigationPage> {
   int _currentIndex = 0;
-  late final List<Widget> _pages;
+  int _chatRefreshTrigger = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    _pages = [
-      DiscoveryPage(initialShowTutorial: widget.showTutorial),
-      const MatchesListPage(),
-      const ProfilePage(),
-      const Center(child: Text('Halaman Profil Saya (Next)')),
-    ];
+  void _goToLogin() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      DiscoveryPage(
+        initialShowTutorial: widget.showTutorial,
+        isGuest: widget.isGuest,
+      ),
+      if (!widget.isGuest) ...[
+        MatchesListPage(key: ValueKey(_chatRefreshTrigger)),
+        const ProfilePage(),
+      ],
+    ];
+
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: widget.isGuest
+          ? pages[0]
+          : IndexedStack(index: _currentIndex, children: pages),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -45,7 +60,18 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
+          onTap: (index) {
+            if (widget.isGuest && index != 0) {
+              _goToLogin();
+              return;
+            }
+            setState(() {
+              _currentIndex = index;
+              if (index == 1) {
+                _chatRefreshTrigger++;
+              }
+            });
+          },
           backgroundColor: Colors.white,
           elevation: 0,
           selectedItemColor: const Color(0xFFFF4D6D),

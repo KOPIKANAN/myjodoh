@@ -1,5 +1,33 @@
 const db = require('../config/db');
 
+exports.getPublicCandidates = async (req, res) => {
+  try {
+    const [users] = await db.query(
+      `SELECT id, name, age, city, bio, photo_url
+       FROM users
+       ORDER BY id DESC
+       LIMIT 10`
+    );
+
+    const candidates = await Promise.all(
+      users.map(async (u) => {
+        const [tags] = await db.query(
+          'SELECT tag_name FROM user_interests WHERE user_id = ?',
+          [u.id]
+        );
+        return {
+          ...u,
+          interests: tags.map((t) => t.tag_name),
+        };
+      })
+    );
+
+    res.json({ status: 'success', data: candidates });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+};
+
 // 1. AMBIL KANDIDAT SWIPE (User lain yang belum pernah di-swipe oleh user login)
 exports.getCandidates = async (req, res) => {
   const userId = req.user.id;

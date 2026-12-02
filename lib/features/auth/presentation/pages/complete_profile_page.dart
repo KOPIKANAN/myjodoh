@@ -4,6 +4,7 @@ import '../../../../../core/utils/validators.dart';
 import '../../../../../core/widgets/custom_button.dart';
 import '../../../../../core/widgets/custom_textfield.dart';
 import '../../../discovery/presentation/pages/main_navigation_page.dart';
+import '../../data/datasources/auth_remote_datasource.dart';
 
 class CompleteProfilePage extends StatefulWidget {
   const CompleteProfilePage({super.key});
@@ -16,6 +17,8 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
   final _formKey = GlobalKey<FormState>();
   final _cityController = TextEditingController();
   final _bioController = TextEditingController();
+  final _authDatasource = AuthRemoteDatasource();
+  bool _isLoading = false;
 
   String _selectedGender = 'Pria';
   DateTime? _birthDate;
@@ -35,7 +38,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
     'Teknologi',
     'Fashion',
   ];
-  final Set<String> _selectedInterests = {'Kopi ☕', 'Traveling ✈️'};
+  final Set<String> _selectedInterests = {'Kopi', 'Traveling'};
 
   @override
   void dispose() {
@@ -50,7 +53,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       context: context,
       initialDate: DateTime(now.year - 21, now.month, now.day),
       firstDate: DateTime(1970),
-      lastDate: DateTime(now.year - 17, now.month, now.day), // Minimal 17 tahun
+      lastDate: DateTime(now.year - 17, now.month, now.day),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -89,22 +92,69 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
     return '${_birthDate!.day} ${months[_birthDate!.month - 1]} ${_birthDate!.year}';
   }
 
-  void _handleSaveProfile() {
-    if (_birthDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih tanggal lahir terlebih dahulu'),
-          backgroundColor: Color(0xFFFF4D6D),
-        ),
-      );
-      return;
+  int _calculateAge() {
+    if (_birthDate == null) return 20;
+    final now = DateTime.now();
+    int age = now.year - _birthDate!.year;
+    if (now.month < _birthDate!.month ||
+        (now.month == _birthDate!.month && now.day < _birthDate!.day)) {
+      age--;
     }
+    return age;
+  }
 
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const MainNavigationPage()),
-      (route) => false,
-    );
+  Future<void> _handleSaveProfile() async {
+    if (_formKey.currentState!.validate()) {
+      if (_birthDate == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pilih tanggal lahir kamu dulu ya!'),
+            backgroundColor: Color(0xFFFF4D6D),
+          ),
+        );
+        return;
+      }
+
+      if (_selectedInterests.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pilih minimal 1 minat kamu ya!'),
+            backgroundColor: Color(0xFFFF4D6D),
+          ),
+        );
+        return;
+      }
+
+      setState(() => _isLoading = true);
+      try {
+        await _authDatasource.completeProfile(
+          age: _calculateAge(),
+          gender: _selectedGender,
+          city: _cityController.text.trim(),
+          bio: _bioController.text.trim(),
+          interests: _selectedInterests.toList(),
+        );
+
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const MainNavigationPage(showTutorial: true),
+          ),
+          (route) => false,
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red.shade600,
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -350,6 +400,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
 
                   CustomButton(
                     text: 'Mulai Cari Jodoh',
+                    isLoading: _isLoading,
                     onPressed: _handleSaveProfile,
                   ),
                 ],

@@ -1,55 +1,79 @@
 import 'package:flutter/material.dart';
 
+import '../../data/datasources/chat_remote_datasource.dart';
 import 'chat_room_page.dart';
 
-class MatchesListPage extends StatelessWidget {
+class MatchesListPage extends StatefulWidget {
   const MatchesListPage({super.key});
 
   @override
+  State<MatchesListPage> createState() => _MatchesListPageState();
+}
+
+class _MatchesListPageState extends State<MatchesListPage> {
+  final _chatDatasource = ChatRemoteDatasource();
+  List<Map<String, dynamic>> _personalChats = [];
+  bool _isLoading = true;
+
+  final List<Color> _avatarPalette = const [
+    Color(0xFFFF758F),
+    Color(0xFFFF4D6D),
+    Color(0xFFFF8FA3),
+    Color(0xFFFF6B8B),
+  ];
+
+  final List<Map<String, dynamic>> _communities = [
+    {
+      'name': 'Kopi & Senja Surabaya ☕',
+      'members': '128 anggota',
+      'lastMessage': 'Raka: Akhir pekan ini ada rencana nongkrong?',
+      'time': '18:22',
+      'color': const Color(0xFFFF8FA3),
+    },
+    {
+      'name': 'Movie & Chill Indie 🎬',
+      'members': '84 anggota',
+      'lastMessage': 'Clarissa: Rekomendasi film weekend dong!',
+      'time': '15:10',
+      'color': const Color(0xFFFF758F),
+    },
+    {
+      'name': 'Kuliner Hidden Gem 🍜',
+      'members': '215 anggota',
+      'lastMessage': 'Dimas: Mie ayam legendaris dekat kampus wajib coba',
+      'time': 'Kemarin',
+      'color': const Color(0xFFFF4D6D),
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMatches();
+  }
+
+  Future<void> _loadMatches() async {
+    try {
+      final matches = await _chatDatasource.getMatches();
+      if (!mounted) return;
+      setState(() {
+        _personalChats = matches;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // PERBAIKAN 1: Mengubah List> menjadi List<Map<String, dynamic>>
-    final List<Map<String, dynamic>> personalChats = [
-      {
-        'name': 'Nadia Putri',
-        'lastMessage': 'Hai! Senang bisa match sama kamu 😊',
-        'time': '18:30',
-        'unread': 1,
-        'color': const Color(0xFFFF758F),
-      },
-      {
-        'name': 'Alya Rahma',
-        'lastMessage': 'Suka dengerin musik akustik juga ya?',
-        'time': 'Kemarin',
-        'unread': 0,
-        'color': const Color(0xFFFF4D6D),
-      },
-    ];
-
-    // PERBAIKAN 2: Mengubah List> menjadi List<Map<String, dynamic>>
-    final List<Map<String, dynamic>> communities = [
-      {
-        'name': 'Kopi & Senja Surabaya ☕',
-        'members': '128 anggota',
-        'lastMessage': 'Raka: Akhir pekan ini ada rencana nongkrong?',
-        'time': '18:22',
-        'color': const Color(0xFFFF8FA3),
-      },
-      {
-        'name': 'Movie & Chill Indie 🎬',
-        'members': '84 anggota',
-        'lastMessage': 'Clarissa: Rekomendasi film weekend dong!',
-        'time': '15:10',
-        'color': const Color(0xFFFF758F),
-      },
-      {
-        'name': 'Kuliner Hidden Gem 🍜',
-        'members': '215 anggota',
-        'lastMessage': 'Dimas: Mie ayam legendaris dekat kampus wajib coba',
-        'time': 'Kemarin',
-        'color': const Color(0xFFFF4D6D),
-      },
-    ];
-
     return DefaultTabController(
       length: 2,
       child: Container(
@@ -113,38 +137,91 @@ class MatchesListPage extends StatelessWidget {
               Expanded(
                 child: TabBarView(
                   children: [
+                    // TAB OBROLAN (DARI MYSQL MATCHES)
+                    _isLoading
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              color: Color(0xFFFF4D6D),
+                            ),
+                          )
+                        : _personalChats.isEmpty
+                        ? RefreshIndicator(
+                            onRefresh: _loadMatches,
+                            color: const Color(0xFFFF4D6D),
+                            child: ListView(
+                              children: [
+                                SizedBox(
+                                  height:
+                                      MediaQuery.of(context).size.height * 0.45,
+                                  child: Center(
+                                    child: Text(
+                                      'Belum ada Match.\nYuk swipe kanan di halaman Discovery!',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : RefreshIndicator(
+                            onRefresh: _loadMatches,
+                            color: const Color(0xFFFF4D6D),
+                            child: ListView.separated(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 8,
+                              ),
+                              itemCount: _personalChats.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final chat = _personalChats[index];
+                                final matchId = chat['matchId'] as int?;
+                                final partnerName =
+                                    chat['partnerName']?.toString() ??
+                                    'Pengguna';
+                                final partnerCity =
+                                    chat['partnerCity']?.toString() ?? 'Online';
+                                final lastMsg =
+                                    chat['lastMessage']?.toString() ??
+                                    'Baru saja match! Sapa sekarang 👋';
+                                final avatarColor =
+                                    _avatarPalette[index %
+                                        _avatarPalette.length];
+
+                                return _buildChatTile(
+                                  context: context,
+                                  matchId: matchId,
+                                  title: partnerName,
+                                  subtitle: lastMsg,
+                                  time: 'Match',
+                                  unreadCount: 0,
+                                  avatarColor: avatarColor,
+                                  isGroup: false,
+                                  roomSubtitle: partnerCity,
+                                );
+                              },
+                            ),
+                          ),
+
+                    // TAB KOMUNITAS
                     ListView.separated(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 8,
                       ),
-                      itemCount: personalChats.length,
+                      itemCount: _communities.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
-                        final chat = personalChats[index];
+                        final group = _communities[index];
                         return _buildChatTile(
                           context: context,
-                          title: chat['name'] as String,
-                          subtitle: chat['lastMessage'] as String,
-                          time: chat['time'] as String,
-                          unreadCount: chat['unread'] as int,
-                          avatarColor: chat['color'] as Color,
-                          isGroup: false,
-                          roomSubtitle: 'Online',
-                        );
-                      },
-                    ),
-                    ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 8,
-                      ),
-                      itemCount: communities.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final group = communities[index];
-                        return _buildChatTile(
-                          context: context,
+                          matchId: null,
                           title: group['name'] as String,
                           subtitle: group['lastMessage'] as String,
                           time: group['time'] as String,
@@ -167,6 +244,7 @@ class MatchesListPage extends StatelessWidget {
 
   Widget _buildChatTile({
     required BuildContext context,
+    required int? matchId,
     required String title,
     required String subtitle,
     required String time,
@@ -176,11 +254,12 @@ class MatchesListPage extends StatelessWidget {
     required String roomSubtitle,
   }) {
     return InkWell(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => ChatRoomPage(
+              matchId: matchId,
               title: title,
               subtitle: roomSubtitle,
               avatarColor: avatarColor,
@@ -188,6 +267,9 @@ class MatchesListPage extends StatelessWidget {
             ),
           ),
         );
+        if (!isGroup) {
+          _loadMatches();
+        }
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -197,7 +279,6 @@ class MatchesListPage extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              // Catatan: Jika error di .withValues, ganti menjadi .withOpacity(0.06)
               color: const Color(0xFFFF4D6D).withValues(alpha: 0.06),
               blurRadius: 10,
               offset: const Offset(0, 4),
@@ -284,12 +365,12 @@ class MatchesListPage extends StatelessWidget {
                       ),
                     ),
                   ),
-                ], // penutup if (unreadCount > 0)
-              ], // penutup children Column (waktu & badge)
-            ), // penutup Column
-          ], // penutup children Row
-        ), // penutup Row
-      ), // penutup Container
-    ); // penutup return InkWell
-  } // penutup Widget _buildChatTile
-} // penutup class MatchesListPage
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

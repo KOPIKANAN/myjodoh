@@ -1,54 +1,35 @@
 import 'package:flutter/material.dart';
 
+import '../../../auth/presentation/pages/login_page.dart';
+import '../../data/datasources/discovery_remote_datasource.dart';
 import '../../domain/entities/candidate_profile.dart';
 
 class DiscoveryPage extends StatefulWidget {
   final bool initialShowTutorial;
+  final bool isGuest;
 
-  const DiscoveryPage({super.key, this.initialShowTutorial = false});
+  const DiscoveryPage({
+    super.key,
+    this.initialShowTutorial = false,
+    this.isGuest = false,
+  });
 
   @override
   State<DiscoveryPage> createState() => _DiscoveryPageState();
 }
 
 class _DiscoveryPageState extends State<DiscoveryPage> {
-  final List<CandidateProfile> _initialCandidates = const [
-    CandidateProfile(
-      id: '1',
-      name: 'Nadia Putri',
-      age: 22,
-      city: 'Surabaya',
-      distance: '2 km darimu',
-      bio: 'Suka kopi susu gula aren, jalan sore, dan ngobrolin film indie.',
-      interests: ['Kopi ☕', 'Film 🎬', 'Traveling ✈️'],
-      cardColor: Color(0xFFFF758F),
-      isMutualLike: true,
-    ),
-    CandidateProfile(
-      id: '2',
-      name: 'Clarissa Wijaya',
-      age: 21,
-      city: 'Sidoarjo',
-      distance: '5 km darimu',
-      bio: 'Mahasiswi desain yang hobi cari kuliner hidden gem di akhir pekan.',
-      interests: ['Kuliner 🍜', 'Seni 🎨', 'Fotografi 📷'],
-      cardColor: Color(0xFFFF8FA3),
-      isMutualLike: false,
-    ),
-    CandidateProfile(
-      id: '3',
-      name: 'Alya Rahma',
-      age: 23,
-      city: 'Surabaya',
-      distance: '3 km darimu',
-      bio: 'Pecinta kucing, buku fiksi, dan playlist musik akustik malam hari.',
-      interests: ['Buku 📚', 'Musik 🎵', 'Kopi ☕'],
-      cardColor: Color(0xFFFF4D6D),
-      isMutualLike: true,
-    ),
+  final _discoveryDatasource = DiscoveryRemoteDatasource();
+
+  final List<Color> _cardPalette = const [
+    Color(0xFFFF758F),
+    Color(0xFFFF8FA3),
+    Color(0xFFFF4D6D),
+    Color(0xFFFF6B8B),
   ];
 
-  late List<CandidateProfile> _candidates;
+  List<CandidateProfile> _candidates = [];
+  bool _isLoading = true;
   double _dragDx = 0.0;
   bool _isDragging = false;
   late bool _showTutorial;
@@ -56,15 +37,76 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   @override
   void initState() {
     super.initState();
-    _candidates = List.from(_initialCandidates);
     _showTutorial = widget.initialShowTutorial;
+    _loadCandidates();
   }
 
-  void _resetCandidates() {
+  void _redirectToLogin() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+    );
+  }
+
+  Future<void> _loadCandidates() async {
+    setState(() => _isLoading = true);
+    try {
+      final rawList = widget.isGuest
+          ? await _discoveryDatasource.getPublicCandidates()
+          : await _discoveryDatasource.getCandidates();
+      if (!mounted) return;
+      setState(() {
+        _candidates = rawList.asMap().entries.map((entry) {
+          final idx = entry.key;
+          final data = entry.value;
+          return CandidateProfile(
+            id: data['id'].toString(),
+            name: data['name'] ?? 'Pengguna',
+            age: data['age'] ?? 20,
+            city: data['city'] ?? 'Indonesia',
+            distance: 'Sekitarmu',
+            bio: data['bio'] ?? 'Halo, salam kenal!',
+            interests: List<String>.from(data['interests'] ?? []),
+            cardColor: _cardPalette[idx % _cardPalette.length],
+            isMutualLike: false,
+          );
+        }).toList();
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
+    }
+  }
+
+  Future<void> _resetCandidates() async {
+    if (widget.isGuest) {
+      _redirectToLogin();
+      return;
+    }
     setState(() {
-      _candidates = List.from(_initialCandidates);
+      _isLoading = true;
       _dragDx = 0.0;
     });
+    try {
+      await _discoveryDatasource.resetSwipes();
+      await _loadCandidates();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
+    }
   }
 
   void _onPanStart(DragStartDetails details) {
@@ -88,15 +130,36 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     }
   }
 
-  void _swipeLeft() {
+  Future<void> _swipeLeft() async {
+    if (widget.isGuest) {
+      setState(() => _dragDx = 0.0);
+      _redirectToLogin();
+      return;
+    }
     if (_candidates.isEmpty) return;
+    final passedUser = _candidates.first;
     setState(() {
       _candidates.removeAt(0);
       _dragDx = 0.0;
     });
+
+    try {
+      final targetId = int.tryParse(passedUser.id);
+      if (targetId != null) {
+        await _discoveryDatasource.swipeUser(
+          targetId: targetId,
+          action: 'pass',
+        );
+      }
+    } catch (_) {}
   }
 
-  void _swipeRight() {
+  Future<void> _swipeRight() async {
+    if (widget.isGuest) {
+      setState(() => _dragDx = 0.0);
+      _redirectToLogin();
+      return;
+    }
     if (_candidates.isEmpty) return;
     final likedUser = _candidates.first;
     setState(() {
@@ -104,8 +167,26 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
       _dragDx = 0.0;
     });
 
-    if (likedUser.isMutualLike) {
-      _showMatchDialog(likedUser);
+    try {
+      final targetId = int.tryParse(likedUser.id);
+      if (targetId != null) {
+        final res = await _discoveryDatasource.swipeUser(
+          targetId: targetId,
+          action: 'like',
+        );
+        if (!mounted) return;
+        if (res['isMatch'] == true) {
+          _showMatchDialog(likedUser);
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
     }
   }
 
@@ -144,7 +225,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Kamu dan ${matchedUser.name} saling menyukai!',
+                'Kamu dan ${matchedUser.name} saling menyukai!\nCek tab Chat untuk mulai mengobrol.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 15,
@@ -166,18 +247,8 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                     ),
                   ),
                   child: const Text(
-                    'Kirim Pesan Sekarang',
+                    'Oke, Siap!',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  'Lanjut Cari Teman',
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -192,7 +263,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // LAYER UTAMA HALAMAN DISCOVERY
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
@@ -205,7 +275,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
           child: SafeArea(
             child: Column(
               children: [
-                // Header Logo Rata Kiri + Tombol Bantuan (?) di Kanan
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
@@ -232,38 +301,66 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                           ),
                         ],
                       ),
-                      IconButton(
-                        onPressed: () => setState(() => _showTutorial = true),
-                        tooltip: 'Cara Penggunaan',
-                        icon: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFFFF4D6D)
-                                  .withValues(alpha: 0.4),
+                      if (widget.isGuest)
+                        ElevatedButton(
+                          onPressed: _redirectToLogin,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF4D6D),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
                             ),
                           ),
-                          child: const Icon(
-                            Icons.question_mark_rounded,
-                            size: 18,
-                            color: Color(0xFFFF4D6D),
+                          child: const Text(
+                            'Masuk',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          onPressed: () => setState(() => _showTutorial = true),
+                          tooltip: 'Cara Penggunaan',
+                          icon: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFFFF4D6D)
+                                    .withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.question_mark_rounded,
+                              size: 18,
+                              color: Color(0xFFFF4D6D),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
-
-                // Area Kartu Swipe Lurus Kanan-Kiri
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
                       vertical: 8,
                     ),
-                    child: _candidates.isEmpty
+                    child: _isLoading
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              color: Color(0xFFFF4D6D),
+                            ),
+                          )
+                        : _candidates.isEmpty
                         ? _buildEmptyState()
                         : Stack(
                             alignment: Alignment.center,
@@ -300,8 +397,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                           ),
                   ),
                 ),
-
-                // Tombol Aksi di Bawah dengan Keterangan Jelas
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16, top: 8),
                   child: Row(
@@ -331,9 +426,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
             ),
           ),
         ),
-
-        // LAYER TUTORIAL OVERLAY GELAP (ALA TUTORIAL GAME)
-        if (_showTutorial) _buildTutorialOverlay(),
+        if (_showTutorial && !widget.isGuest) _buildTutorialOverlay(),
       ],
     );
   }
@@ -347,7 +440,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
           child: SafeArea(
             child: Stack(
               children: [
-                // TOMBOL X TEGAS DI KANAN ATAS (SATU-SATUNYA CARA MENUTUP)
                 Positioned(
                   top: 16,
                   right: 20,
@@ -378,8 +470,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                     ),
                   ),
                 ),
-
-                // KONTEN PETUNJUK GANTUNG DI TENAH LAYAR
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -406,11 +496,8 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                           ),
                         ),
                         const SizedBox(height: 28),
-
-                        // Petunjuk Kiri vs Kanan Berdampingan
                         Row(
                           children: [
-                            // Geser Kiri
                             Expanded(
                               child: Container(
                                 padding: const EdgeInsets.all(18),
@@ -460,8 +547,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                               ),
                             ),
                             const SizedBox(width: 16),
-
-                            // Geser Kanan
                             Expanded(
                               child: Container(
                                 padding: const EdgeInsets.all(18),
@@ -513,7 +598,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 24),
                         Container(
                           padding: const EdgeInsets.symmetric(
