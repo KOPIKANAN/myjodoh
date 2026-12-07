@@ -6,6 +6,8 @@ import '../../data/datasources/chat_remote_datasource.dart';
 
 class ChatRoomPage extends StatefulWidget {
   final int? matchId;
+  final int? communityId;
+  final bool isJoined;
   final String title;
   final String subtitle;
   final Color avatarColor;
@@ -14,6 +16,8 @@ class ChatRoomPage extends StatefulWidget {
   const ChatRoomPage({
     super.key,
     this.matchId,
+    this.communityId,
+    this.isJoined = true,
     required this.title,
     required this.subtitle,
     required this.avatarColor,
@@ -32,40 +36,34 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   List<Map<String, dynamic>> _messages = [];
   bool _isLoading = true;
   bool _isSending = false;
+  bool _isJoining = false;
+  late bool _hasJoined;
   Timer? _pollingTimer;
 
   @override
   void initState() {
     super.initState();
-    if (widget.isGroup || widget.matchId == null) {
-      _messages = [
-        {
-          'sender': 'Raka',
-          'text': 'Halo semua! Akhir pekan ini ada rencana nongkrong?',
-          'isMe': false,
-          'time': '18:20',
-        },
-        {
-          'sender': 'Nadia',
-          'text': 'Gas! Di daerah Tunjungan asik kayaknya.',
-          'isMe': false,
-          'time': '18:22',
-        },
-      ];
-      _isLoading = false;
-    } else {
-      _loadMessages(isInitial: true);
-      _pollingTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-        if (!_isSending) {
-          _loadMessages(isInitial: false);
-        }
-      });
-    }
+    _hasJoined = widget.isJoined;
+    _loadMessages(isInitial: true);
+    _pollingTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!_isSending) {
+        _loadMessages(isInitial: false);
+      }
+    });
   }
 
   Future<void> _loadMessages({bool isInitial = false}) async {
     try {
-      final data = await _chatDatasource.getMessages(widget.matchId!);
+      final List<Map<String, dynamic>> data;
+      if (widget.isGroup && widget.communityId != null) {
+        data = await _chatDatasource.getCommunityMessages(widget.communityId!);
+      } else if (widget.matchId != null) {
+        data = await _chatDatasource.getMessages(widget.matchId!);
+      } else {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+
       if (!mounted) return;
 
       final mappedMessages = data.map((msg) {
@@ -91,13 +89,35 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       if (!mounted) return;
       if (isInitial) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red.shade600,
-          ),
-        );
       }
+    }
+  }
+
+  Future<void> _handleJoinCommunity() async {
+    if (widget.communityId == null || _isJoining) return;
+    setState(() => _isJoining = true);
+    try {
+      await _chatDatasource.joinCommunity(widget.communityId!);
+      if (!mounted) return;
+      setState(() {
+        _hasJoined = true;
+        _isJoining = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Berhasil bergabung ke ${widget.title}! 🎉'),
+          backgroundColor: const Color(0xFFFF4D6D),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isJoining = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
     }
   }
 
@@ -135,26 +155,25 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     if (text.isEmpty || _isSending) return;
 
     _messageController.clear();
-
-    if (widget.isGroup || widget.matchId == null) {
-      setState(() {
-        _messages.add({
-          'sender': 'Saya',
-          'text': text,
-          'isMe': true,
-          'time': 'Baru saja',
-        });
-      });
-      _scrollToBottom();
-      return;
-    }
-
     setState(() => _isSending = true);
+
     try {
-      final saved = await _chatDatasource.sendMessage(
-        matchId: widget.matchId!,
-        message: text,
-      );
+      final Map<String, dynamic> saved;
+      if (widget.isGroup && widget.communityId != null) {
+        saved = await _chatDatasource.sendCommunityMessage(
+          communityId: widget.communityId!,
+          message: text,
+        );
+      } else if (widget.matchId != null) {
+        saved = await _chatDatasource.sendMessage(
+          matchId: widget.matchId!,
+          message: text,
+        );
+      } else {
+        setState(() => _isSending = false);
+        return;
+      }
+
       if (!mounted) return;
       setState(() {
         _messages.add({
@@ -339,46 +358,73 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               color: Colors.white,
               child: SafeArea(
                 top: false,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _messageController,
-                        onSubmitted: (_) => _sendMessage(),
-                        decoration: InputDecoration(
-                          hintText: 'Tulis pesan...',
-                          hintStyle: TextStyle(color: Colors.grey.shade400),
-                          filled: true,
-                          fillColor: const Color(0xFFFFF0F3),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
+                child: (widget.isGroup && !_hasJoined)
+                    ? SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: _isJoining ? null : _handleJoinCommunity,
+                          icon: const Icon(Icons.group_add_rounded, size: 20),
+                          label: Text(
+                            _isJoining
+                                ? 'Memproses...'
+                                : 'Gabung Komunitas untuk Ikut Mengobrol',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF4D6D),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
                           ),
                         ),
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _messageController,
+                              onSubmitted: (_) => _sendMessage(),
+                              decoration: InputDecoration(
+                                hintText: 'Tulis pesan...',
+                                hintStyle: TextStyle(
+                                  color: Colors.grey.shade400,
+                                ),
+                                filled: true,
+                                fillColor: const Color(0xFFFFF0F3),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            onTap: _sendMessage,
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFF4D6D),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.send_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    GestureDetector(
-                      onTap: _sendMessage,
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFF4D6D),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.send_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],

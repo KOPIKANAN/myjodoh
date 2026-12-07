@@ -10,6 +10,7 @@ exports.getMatches = async (req, res) => {
          m.id AS matchId,
          u.id AS partnerId,
          u.name AS partnerName,
+         u.username AS partnerUsername,
          u.city AS partnerCity,
          u.photo_url AS partnerPhoto,
          (SELECT message FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS lastMessage,
@@ -92,6 +93,95 @@ exports.sendMessage = async (req, res) => {
         isMe: true,
         createdAt: new Date().toISOString(),
       },
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+};
+
+// 4. CARI USER BERDASARKAN @USERNAME ATAU NAMA
+exports.searchUsers = async (req, res) => {
+  const userId = req.user.id;
+  const rawQuery = (req.query.q || '').replace(/^@/, '').trim();
+
+  if (!rawQuery) {
+    return res.json({ status: 'success', data: [] });
+  }
+
+  try {
+    const keyword = `%${rawQuery}%`;
+    const [rows] = await db.query(
+      `SELECT 
+        u.id,
+        u.name,
+        u.username,
+        u.city,
+        u.bio,
+        (
+          SELECT m.id FROM matches m
+          WHERE (m.user1_id = ? AND m.user2_id = u.id)
+             OR (m.user1_id = u.id AND m.user2_id = ?)
+          LIMIT 1
+        ) AS existingMatchId
+       FROM users u
+       WHERE u.id != ?
+         AND (u.username LIKE ? OR u.name LIKE ?)
+       LIMIT 20`,
+      [userId, userId, userId, keyword, keyword]
+    );
+
+    const formatted = rows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      username: u.username ? `@${u.username}` : `@user_${u.id}`,
+      city: u.city || 'Indonesia',
+      bio: u.bio || 'Halo, salam kenal!',
+      isFriend: u.existingMatchId != null,
+      matchId: u.existingMatchId,
+    }));
+
+    res.json({ status: 'success', data: formatted });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+};
+
+// 5. TAMBAH TEMAN LANGSUNG VIA USERNAME (BUAT MATCH + SWIPE MUTUAL)
+exports.addFriendByUserId = async (req, res) => {
+  const userId = req.user.id;
+  const { targetId } = req.body;
+
+  if (!targetId || Number(targetId) === userId) {
+    return res.status(400).json({ status: 'error', message: 'User tidak valid' });
+  }
+
+  try {
+    const [existing] = await db.query(
+      `SELECT id FROM matches 
+       WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)`,
+      [userId, targetId, targetId, userId]
+    );
+
+    if (existing.length > 0) {
+      return res.json({
+        status: 'success',
+        data: { matchId: existing[0].id, alreadyFriend: true },
+      });
+    }
+
+    await db.query(
+      `INSERT IGNORE INTO swipes (swiper_id, swiped_id, action) VALUES (?, ?, 'like'), (?, ?, 'like')`,
+      [userId, targetId, targetId, userId]
+    );
+
+    const [result] = await db.query(
+      'INSERT INTO matches (user1_id, user2_id) VALUES (?, ?)',
+      [userId, targetId]
+    );
+
+    res.json({
+      status: 'success',
+      data: { matchId: result.insertId, alreadyFriend: false },
     });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });

@@ -6,6 +6,7 @@ const authRoutes = require('./src/routes/authRoutes');
 const discoveryRoutes = require('./src/routes/discoveryRoutes');
 const chatRoutes = require('./src/routes/chatRoutes');
 const profileRoutes = require('./src/routes/profileRoutes');
+const communityRoutes = require('./src/routes/communityRoutes');
 
 const app = express();
 app.use(cors());
@@ -14,6 +15,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/communities', communityRoutes);
 
 // Cek koneksi server & database
 app.get('/api', async (req, res) => {

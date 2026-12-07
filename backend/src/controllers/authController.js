@@ -4,7 +4,7 @@ const db = require('../config/db');
 
 // 1. REGISTER AKUN BARU
 exports.register = async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, username } = req.body;
 
   if (!name || !email || !password) {
     return res.status(400).json({
@@ -23,10 +23,21 @@ exports.register = async (req, res) => {
       });
     }
 
+    // Generate username bersih & unik
+    const baseUsername = (username || name)
+      .replace(/^@/, '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/_+/g, '_');
+    const finalUsername = username
+      ? baseUsername
+      : `${baseUsername}_${Math.floor(100 + Math.random() * 900)}`;
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const [result] = await db.query(
-      'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
-      [name, email, hashedPassword]
+      'INSERT INTO users (name, username, email, password) VALUES (?, ?, ?, ?)',
+      [name, finalUsername, email, hashedPassword]
     );
 
     const token = jwt.sign(
@@ -42,6 +53,7 @@ exports.register = async (req, res) => {
       user: {
         id: result.insertId,
         name,
+        username: `@${finalUsername}`,
         email,
         isProfileComplete: false,
       },
@@ -99,6 +111,7 @@ exports.login = async (req, res) => {
       user: {
         id: user.id,
         name: user.name,
+        username: user.username ? `@${user.username}` : `@user_${user.id}`,
         email: user.email,
         age: user.age,
         gender: user.gender,
