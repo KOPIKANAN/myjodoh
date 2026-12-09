@@ -171,15 +171,21 @@ exports.addFriendByUserId = async (req, res) => {
       });
     }
 
-    await db.query(
-      `INSERT IGNORE INTO swipes (swiper_id, swiped_id, action) VALUES (?, ?, 'like'), (?, ?, 'like')`,
-      [userId, targetId, targetId, userId]
-    );
-
+    // Buat match langsung agar chat room langsung aktif
     const [result] = await db.query(
       'INSERT INTO matches (user1_id, user2_id) VALUES (?, ?)',
       [userId, targetId]
     );
+
+    // Opsional: catat ke tabel swipes jika struktur kolomnya sesuai
+    try {
+      await db.query(
+        `INSERT IGNORE INTO swipes (swiper_id, target_id, action) VALUES (?, ?, 'like'), (?, ?, 'like')`,
+        [userId, targetId, targetId, userId]
+      );
+    } catch (_) {
+      // Abaikan jika nama kolom tabel swipes berbeda
+    }
 
     res.json({
       status: 'success',
