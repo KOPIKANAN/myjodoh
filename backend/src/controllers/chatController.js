@@ -117,6 +117,7 @@ exports.searchUsers = async (req, res) => {
         u.username,
         u.city,
         u.bio,
+        u.photo_url,
         (
           SELECT m.id FROM matches m
           WHERE (m.user1_id = ? AND m.user2_id = u.id)
@@ -136,6 +137,7 @@ exports.searchUsers = async (req, res) => {
       username: u.username ? `@${u.username}` : `@user_${u.id}`,
       city: u.city || 'Indonesia',
       bio: u.bio || 'Halo, salam kenal!',
+      photoUrl: u.photo_url || null,
       isFriend: u.existingMatchId != null,
       matchId: u.existingMatchId,
     }));

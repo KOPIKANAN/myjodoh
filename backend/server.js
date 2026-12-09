@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 const db = require('./src/config/db');
 const authRoutes = require('./src/routes/authRoutes');
@@ -11,6 +12,10 @@ const communityRoutes = require('./src/routes/communityRoutes');
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Sajikan folder uploads secara publik agar foto profil bisa diakses Flutter
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 app.use('/api/auth', authRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api/chat', chatRoutes);
