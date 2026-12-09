@@ -251,7 +251,7 @@ class _MatchesListPageState extends State<MatchesListPage> {
                             )
                           : ListView.separated(
                               itemCount: dialogResults.length,
-                              separatorBuilder: (_, __) =>
+                              separatorBuilder: (_, _) =>
                                   const Divider(height: 12),
                               itemBuilder: (context, idx) {
                                 final u = dialogResults[idx];

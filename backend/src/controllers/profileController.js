@@ -6,7 +6,7 @@ exports.getMyProfile = async (req, res) => {
 
   try {
     const [rows] = await db.query(
-      'SELECT id, name, email, age, gender, city, bio, photo_url FROM users WHERE id = ?',
+      'SELECT id, name, username, email, age, gender, city, bio, photo_url FROM users WHERE id = ?',
       [userId]
     );
 
@@ -19,10 +19,12 @@ exports.getMyProfile = async (req, res) => {
       [userId]
     );
 
+    const user = rows[0];
     res.json({
       status: 'success',
       data: {
-        ...rows[0],
+        ...user,
+        username: user.username || `user_${user.id}`,
         interests: interests.map((i) => i.tag_name),
       },
     });
@@ -34,13 +36,45 @@ exports.getMyProfile = async (req, res) => {
 // 2. UPDATE PROFIL & MINAT (Tombol Ubah Info)
 exports.updateProfile = async (req, res) => {
   const userId = req.user.id;
-  const { name, age, city, bio, interests } = req.body;
+  const { name, username, age, city, bio, interests } = req.body;
 
   try {
-    await db.query(
-      'UPDATE users SET name = ?, age = ?, city = ?, bio = ? WHERE id = ?',
-      [name, age, city, bio || '', userId]
-    );
+    if (username && username.trim()) {
+      const cleanUsername = username
+        .replace(/^@/, '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_')
+        .replace(/_+/g, '_');
+
+      if (!cleanUsername) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Format username tidak valid (gunakan huruf, angka, atau garis bawah)',
+        });
+      }
+
+      const [dup] = await db.query(
+        'SELECT id FROM users WHERE username = ? AND id != ?',
+        [cleanUsername, userId]
+      );
+      if (dup.length > 0) {
+        return res.status(409).json({
+          status: 'error',
+          message: `Username @${cleanUsername} sudah dipakai orang lain`,
+        });
+      }
+
+      await db.query(
+        'UPDATE users SET name = ?, username = ?, age = ?, city = ?, bio = ? WHERE id = ?',
+        [name, cleanUsername, age, city, bio || '', userId]
+      );
+    } else {
+      await db.query(
+        'UPDATE users SET name = ?, age = ?, city = ?, bio = ? WHERE id = ?',
+        [name, age, city, bio || '', userId]
+      );
+    }
 
     if (Array.isArray(interests)) {
       await db.query('DELETE FROM user_interests WHERE user_id = ?', [userId]);

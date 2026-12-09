@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../auth/data/datasources/auth_remote_datasource.dart';
 import '../../../auth/presentation/pages/login_page.dart';
@@ -14,6 +15,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   String _userName = 'Memuat...';
+  String _username = '';
   String _gender = '-';
   String _city = '-';
   int _ageNum = 20;
@@ -51,8 +53,13 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final data = await _profileDatasource.getMyProfile();
       if (!mounted) return;
+      final rawUsername = (data['username'] ?? '').toString().replaceAll(
+        '@',
+        '',
+      );
       setState(() {
         _userName = data['name'] ?? 'Pengguna MyJodoh';
+        _username = rawUsername;
         _gender = data['gender'] ?? 'Belum diatur';
         _ageNum = data['age'] ?? 20;
         _age = data['age'] != null ? '${data['age']} tahun' : '-';
@@ -82,6 +89,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _showEditInfoSheet() {
     final nameCtrl = TextEditingController(text: _userName);
+    final usernameCtrl = TextEditingController(text: _username);
     final ageCtrl = TextEditingController(text: _ageNum.toString());
     final cityCtrl = TextEditingController(text: _city == '-' ? '' : _city);
     final jobCtrl = TextEditingController(text: _job);
@@ -135,6 +143,18 @@ class _ProfilePageState extends State<ProfilePage> {
                   controller: nameCtrl,
                   decoration: InputDecoration(
                     labelText: 'Nama Lengkap',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: usernameCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Username',
+                    hintText: 'contoh: rey_21',
+                    prefixText: '@',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -278,6 +298,10 @@ class _ProfilePageState extends State<ProfilePage> {
                       ? null
                       : () async {
                           final updatedName = nameCtrl.text.trim();
+                          final updatedUsername = usernameCtrl.text
+                              .replaceAll('@', '')
+                              .trim()
+                              .toLowerCase();
                           final updatedAge =
                               int.tryParse(ageCtrl.text.trim()) ?? _ageNum;
                           final updatedCity = cityCtrl.text.trim();
@@ -289,6 +313,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           try {
                             await _profileDatasource.updateProfile(
                               name: updatedName,
+                              username: updatedUsername,
                               age: updatedAge,
                               city: updatedCity,
                               bio: updatedBio,
@@ -297,6 +322,9 @@ class _ProfilePageState extends State<ProfilePage> {
                             if (!mounted) return;
                             setState(() {
                               _userName = updatedName;
+                              if (updatedUsername.isNotEmpty) {
+                                _username = updatedUsername;
+                              }
                               _ageNum = updatedAge;
                               _age = '$updatedAge tahun';
                               _city = updatedCity;
@@ -490,7 +518,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                           const SizedBox(height: 12),
 
-                          // 2. NAMA PENGGUNA & STATUS AKTIF
+                          // 2. NAMA PENGGUNA, @USERNAME & STATUS AKTIF
                           Text(
                             _userName,
                             textAlign: TextAlign.center,
@@ -500,7 +528,59 @@ class _ProfilePageState extends State<ProfilePage> {
                               color: Color(0xFF2D3142),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          if (_username.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(
+                                  ClipboardData(text: '@$_username'),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Username @$_username disalin!',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                    backgroundColor: const Color(0xFFFF4D6D),
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFFFCCD5),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '@$_username',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFFFF4D6D),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      Icons.copy_rounded,
+                                      size: 13,
+                                      color: Color(0xFFFF4D6D),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -619,6 +699,17 @@ class _ProfilePageState extends State<ProfilePage> {
                                   ),
                                 ),
                                 const SizedBox(height: 12),
+                                _buildInfoRow(
+                                  icon: Icons.alternate_email_rounded,
+                                  label: 'Username',
+                                  value: _username.isNotEmpty
+                                      ? '@$_username'
+                                      : '-',
+                                ),
+                                const Divider(
+                                  height: 20,
+                                  color: Color(0xFFFFF0F3),
+                                ),
                                 _buildInfoRow(
                                   icon: Icons.format_quote_rounded,
                                   label: 'Bio',

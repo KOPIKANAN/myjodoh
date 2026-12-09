@@ -1,15 +1,14 @@
 import '../../../../core/network/api_client.dart';
 
 class ProfileRemoteDatasource {
-  // Ambil profil user yang sedang login
   Future<Map<String, dynamic>> getMyProfile() async {
     final res = await ApiClient.get('/profile/me');
-    return Map<String, dynamic>.from(res['data']);
+    return res['data'] as Map<String, dynamic>;
   }
 
-  // Update biodata & tag minat (dari tombol Ubah Info)
   Future<void> updateProfile({
     required String name,
+    String? username,
     required int age,
     required String city,
     required String bio,
@@ -19,6 +18,7 @@ class ProfileRemoteDatasource {
       '/profile/update',
       body: {
         'name': name,
+        if (username != null && username.isNotEmpty) 'username': username,
         'age': age,
         'city': city,
         'bio': bio,
