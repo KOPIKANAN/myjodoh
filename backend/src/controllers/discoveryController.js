@@ -3,7 +3,7 @@ const db = require('../config/db');
 exports.getPublicCandidates = async (req, res) => {
   try {
     const [users] = await db.query(
-      `SELECT id, name, age, city, bio, photo_url
+      `SELECT id, name, age, gender, city, bio, photo_url
        FROM users
        ORDER BY id DESC
        LIMIT 10`
@@ -38,21 +38,44 @@ exports.getPublicCandidates = async (req, res) => {
   }
 };
 
-// 1. AMBIL KANDIDAT SWIPE (User lain yang belum pernah di-swipe oleh user login)
+// 1. AMBIL KANDIDAT SWIPE (Filter Lawan Jenis & Belum Pernah Di-Swipe)
 exports.getCandidates = async (req, res) => {
   const userId = req.user.id;
 
   try {
-    const [candidates] = await db.query(
-      `SELECT u.id, u.name, u.age, u.gender, u.city, u.bio, u.photo_url
-       FROM users u
-       WHERE u.id != ?
-         AND u.id NOT IN (
-           SELECT target_id FROM swipes WHERE swiper_id = ?
-         )
-       ORDER BY u.id ASC`,
-      [userId, userId]
+    // Ambil gender user yang sedang login
+    const [currentRows] = await db.query(
+      'SELECT gender FROM users WHERE id = ?',
+      [userId]
     );
+    const myGender = (currentRows[0]?.gender || '').trim().toLowerCase();
+
+    // Tentukan target gender lawan jenis
+    let targetGender = null;
+    if (myGender === 'pria') {
+      targetGender = 'Wanita';
+    } else if (myGender === 'wanita') {
+      targetGender = 'Pria';
+    }
+
+    let query = `
+      SELECT u.id, u.name, u.age, u.gender, u.city, u.bio, u.photo_url
+      FROM users u
+      WHERE u.id != ?
+        AND u.id NOT IN (
+          SELECT target_id FROM swipes WHERE swiper_id = ?
+        )
+    `;
+    const params = [userId, userId];
+
+    if (targetGender) {
+      query += ` AND LOWER(TRIM(u.gender)) = LOWER(?)`;
+      params.push(targetGender);
+    }
+
+    query += ` ORDER BY u.id ASC`;
+
+    const [candidates] = await db.query(query, params);
 
     // Ambil tag minat & galeri foto untuk tiap kandidat
     for (let candidate of candidates) {
