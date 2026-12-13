@@ -15,9 +15,19 @@ exports.getPublicCandidates = async (req, res) => {
           'SELECT tag_name FROM user_interests WHERE user_id = ?',
           [u.id]
         );
+        let gallery = [];
+        try {
+          const [photos] = await db.query(
+            'SELECT photo_url FROM user_photos WHERE user_id = ? ORDER BY id ASC LIMIT 3',
+            [u.id]
+          );
+          gallery = photos.map((p) => p.photo_url);
+        } catch (_) {}
+
         return {
           ...u,
           interests: tags.map((t) => t.tag_name),
+          gallery,
         };
       })
     );
@@ -44,13 +54,23 @@ exports.getCandidates = async (req, res) => {
       [userId, userId]
     );
 
-    // Ambil tag minat untuk tiap kandidat
+    // Ambil tag minat & galeri foto untuk tiap kandidat
     for (let candidate of candidates) {
       const [tags] = await db.query(
         'SELECT tag_name FROM user_interests WHERE user_id = ?',
         [candidate.id]
       );
       candidate.interests = tags.map((t) => t.tag_name);
+
+      try {
+        const [photos] = await db.query(
+          'SELECT photo_url FROM user_photos WHERE user_id = ? ORDER BY id ASC LIMIT 3',
+          [candidate.id]
+        );
+        candidate.gallery = photos.map((p) => p.photo_url);
+      } catch (_) {
+        candidate.gallery = [];
+      }
     }
 
     res.json({

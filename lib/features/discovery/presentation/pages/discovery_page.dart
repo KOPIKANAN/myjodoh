@@ -32,6 +32,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   bool _isLoading = true;
   double _dragDx = 0.0;
   bool _isDragging = false;
+  int _currentPhotoIndex = 0;
   late bool _showTutorial;
 
   @override
@@ -59,6 +60,15 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
         _candidates = rawList.asMap().entries.map((entry) {
           final idx = entry.key;
           final data = entry.value;
+          final mainPhoto = data['photo_url']?.toString();
+          final galleryList = List<String>.from(data['gallery'] ?? []);
+
+          // Gabungkan foto profil utama + foto galeri tanpa duplikat
+          final allPhotos = <String>[
+            if (mainPhoto != null && mainPhoto.isNotEmpty) mainPhoto,
+            ...galleryList.where((url) => url.isNotEmpty && url != mainPhoto),
+          ];
+
           return CandidateProfile(
             id: data['id'].toString(),
             name: data['name'] ?? 'Pengguna',
@@ -69,8 +79,11 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
             interests: List<String>.from(data['interests'] ?? []),
             cardColor: _cardPalette[idx % _cardPalette.length],
             isMutualLike: false,
+            photoUrl: mainPhoto,
+            photos: allPhotos,
           );
         }).toList();
+        _currentPhotoIndex = 0;
         _isLoading = false;
       });
     } catch (e) {
@@ -93,6 +106,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     setState(() {
       _isLoading = true;
       _dragDx = 0.0;
+      _currentPhotoIndex = 0;
     });
     try {
       await _discoveryDatasource.resetSwipes();
@@ -130,6 +144,21 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     }
   }
 
+  void _handleCardTap(TapUpDetails details, double cardWidth) {
+    if (_candidates.isEmpty) return;
+    final totalPhotos = _candidates[0].photos.length;
+    if (totalPhotos <= 1) return;
+
+    final tapX = details.localPosition.dx;
+    setState(() {
+      if (tapX < cardWidth * 0.4) {
+        _currentPhotoIndex = (_currentPhotoIndex - 1).clamp(0, totalPhotos - 1);
+      } else {
+        _currentPhotoIndex = (_currentPhotoIndex + 1).clamp(0, totalPhotos - 1);
+      }
+    });
+  }
+
   Future<void> _swipeLeft() async {
     if (widget.isGuest) {
       setState(() => _dragDx = 0.0);
@@ -141,6 +170,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     setState(() {
       _candidates.removeAt(0);
       _dragDx = 0.0;
+      _currentPhotoIndex = 0;
     });
 
     try {
@@ -165,6 +195,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     setState(() {
       _candidates.removeAt(0);
       _dragDx = 0.0;
+      _currentPhotoIndex = 0;
     });
 
     try {
@@ -362,38 +393,48 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                           )
                         : _candidates.isEmpty
                         ? _buildEmptyState()
-                        : Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              if (_candidates.length > 1)
-                                Transform.scale(
-                                  scale: 0.95,
-                                  child: _buildProfileCard(
-                                    _candidates[1],
-                                    false,
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              return Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  if (_candidates.length > 1)
+                                    Transform.scale(
+                                      scale: 0.95,
+                                      child: _buildProfileCard(
+                                        _candidates[1],
+                                        false,
+                                        0,
+                                      ),
+                                    ),
+                                  GestureDetector(
+                                    onPanStart: _onPanStart,
+                                    onPanUpdate: _onPanUpdate,
+                                    onPanEnd: _onPanEnd,
+                                    onTapUp: (details) => _handleCardTap(
+                                      details,
+                                      constraints.maxWidth,
+                                    ),
+                                    child: AnimatedContainer(
+                                      duration: _isDragging
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 220),
+                                      curve: Curves.easeOut,
+                                      transform: Matrix4.translationValues(
+                                        _dragDx,
+                                        0,
+                                        0,
+                                      ),
+                                      child: _buildProfileCard(
+                                        _candidates[0],
+                                        true,
+                                        _currentPhotoIndex,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              GestureDetector(
-                                onPanStart: _onPanStart,
-                                onPanUpdate: _onPanUpdate,
-                                onPanEnd: _onPanEnd,
-                                child: AnimatedContainer(
-                                  duration: _isDragging
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 220),
-                                  curve: Curves.easeOut,
-                                  transform: Matrix4.translationValues(
-                                    _dragDx,
-                                    0,
-                                    0,
-                                  ),
-                                  child: _buildProfileCard(
-                                    _candidates[0],
-                                    true,
-                                  ),
-                                ),
-                              ),
-                            ],
+                                ],
+                              );
+                            },
                           ),
                   ),
                 ),
@@ -650,9 +691,17 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     );
   }
 
-  Widget _buildProfileCard(CandidateProfile profile, bool isTopCard) {
+  Widget _buildProfileCard(
+    CandidateProfile profile,
+    bool isTopCard,
+    int photoIdx,
+  ) {
     final likeOpacity = isTopCard ? (_dragDx / 90).clamp(0.0, 1.0) : 0.0;
     final nopeOpacity = isTopCard ? (-_dragDx / 90).clamp(0.0, 1.0) : 0.0;
+    final hasPhotos = profile.photos.isNotEmpty;
+    final activePhotoUrl = hasPhotos
+        ? profile.photos[photoIdx.clamp(0, profile.photos.length - 1)]
+        : null;
 
     return Container(
       width: double.infinity,
@@ -672,6 +721,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
+            // BACKGROUND GRADIENT + FOTO PROFIL / GALERI
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -683,14 +733,55 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                   ],
                 ),
               ),
-              child: Center(
-                child: Icon(
-                  Icons.person_rounded,
-                  size: 150,
-                  color: Colors.white.withValues(alpha: 0.45),
+              child: activePhotoUrl != null
+                  ? Image.network(
+                      activePhotoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Icon(
+                          Icons.person_rounded,
+                          size: 150,
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 150,
+                        color: Colors.white.withValues(alpha: 0.45),
+                      ),
+                    ),
+            ),
+
+            // INDIKATOR GARIS FOTO DI BAGIAN ATAS KARTU (JIKA > 1 FOTO)
+            if (profile.photos.length > 1)
+              Positioned(
+                top: 12,
+                left: 14,
+                right: 14,
+                child: Row(
+                  children: List.generate(profile.photos.length, (i) {
+                    final isActive = i == photoIdx;
+                    return Expanded(
+                      child: Container(
+                        height: 4,
+                        margin: EdgeInsets.only(
+                          right: i < profile.photos.length - 1 ? 6 : 0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    );
+                  }),
                 ),
               ),
-            ),
+
+            // GRADIENT GELAP DI BAWAH AGAR TEKS TERBACA JELAS
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

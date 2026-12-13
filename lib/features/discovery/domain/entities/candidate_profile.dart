@@ -8,8 +8,10 @@ class CandidateProfile {
   final String distance;
   final String bio;
   final List<String> interests;
-  final Color cardColor; // Warna avatar sementara sebelum foto asli dari server
-  final bool isMutualLike; // Simulasi apakah dia juga sudah like kita
+  final Color cardColor;
+  final bool isMutualLike;
+  final String? photoUrl;
+  final List<String> photos;
 
   const CandidateProfile({
     required this.id,
@@ -21,5 +23,7 @@ class CandidateProfile {
     required this.interests,
     required this.cardColor,
     this.isMutualLike = false,
+    this.photoUrl,
+    this.photos = const [],
   });
 }

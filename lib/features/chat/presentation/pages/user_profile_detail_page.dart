@@ -32,6 +32,7 @@ class _UserProfileDetailPageState extends State<UserProfileDetailPage> {
   String _gender = '-';
   String _bio = '-';
   List<String> _interests = [];
+  List<String> _galleryPhotos = [];
   bool _isLoading = true;
 
   @override
@@ -60,6 +61,7 @@ class _UserProfileDetailPageState extends State<UserProfileDetailPage> {
             ? data['bio'].toString()
             : 'Belum ada bio.';
         _interests = List<String>.from(data['interests'] ?? []);
+        _galleryPhotos = List<String>.from(data['gallery'] ?? []);
         _isLoading = false;
       });
     } catch (e) {
@@ -72,6 +74,37 @@ class _UserProfileDetailPageState extends State<UserProfileDetailPage> {
         ),
       );
     }
+  }
+
+  void _openPhotoPreview(String imageUrl) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: InteractiveViewer(
+                child: Image.network(imageUrl, fit: BoxFit.contain),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: CircleAvatar(
+                backgroundColor: Colors.black54,
+                child: IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -115,34 +148,39 @@ class _UserProfileDetailPageState extends State<UserProfileDetailPage> {
                 ),
                 child: Column(
                   children: [
-                    // FOTO PROFIL
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFFF4D6D)
-                                .withValues(alpha: 0.2),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: CircleAvatar(
-                        radius: 52,
-                        backgroundColor: const Color(0xFFFF758F),
-                        backgroundImage: hasPhoto
-                            ? NetworkImage(_photoUrl!)
-                            : null,
-                        child: !hasPhoto
-                            ? const Icon(
-                                Icons.person_rounded,
-                                size: 58,
-                                color: Colors.white,
-                              )
-                            : null,
+                    // FOTO PROFIL UTAMA
+                    GestureDetector(
+                      onTap: hasPhoto
+                          ? () => _openPhotoPreview(_photoUrl!)
+                          : null,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFF4D6D)
+                                  .withValues(alpha: 0.2),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: CircleAvatar(
+                          radius: 52,
+                          backgroundColor: const Color(0xFFFF758F),
+                          backgroundImage: hasPhoto
+                              ? NetworkImage(_photoUrl!)
+                              : null,
+                          child: !hasPhoto
+                              ? const Icon(
+                                  Icons.person_rounded,
+                                  size: 58,
+                                  color: Colors.white,
+                                )
+                              : null,
+                        ),
                       ),
                     ),
 
@@ -300,6 +338,118 @@ class _UserProfileDetailPageState extends State<UserProfileDetailPage> {
                             icon: Icons.cake_outlined,
                             label: 'Usia & Gender',
                             value: '$_age • $_gender',
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // KARTU GALERI FOTO PENGGUNA (MAKS 3 FOTO)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFF4D6D)
+                                .withValues(alpha: 0.06),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Galeri Foto $_name',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFFFF4D6D),
+                                ),
+                              ),
+                              Text(
+                                '${_galleryPhotos.length}/3 Foto',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: List.generate(3, (index) {
+                              final hasSlotPhoto =
+                                  index < _galleryPhotos.length;
+                              final slotUrl = hasSlotPhoto
+                                  ? _galleryPhotos[index]
+                                  : null;
+
+                              return Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    right: index < 2 ? 10 : 0,
+                                  ),
+                                  child: GestureDetector(
+                                    onTap: hasSlotPhoto
+                                        ? () => _openPhotoPreview(slotUrl!)
+                                        : null,
+                                    child: Container(
+                                      height: 105,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF0F3),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: const Color(0xFFFFB3C1),
+                                        ),
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(13),
+                                        child: hasSlotPhoto
+                                            ? Image.network(
+                                                slotUrl!,
+                                                fit: BoxFit.cover,
+                                              )
+                                            : Column(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    Icons.image_outlined,
+                                                    color: const Color(
+                                                      0xFFFF4D6D,
+                                                    ).withValues(alpha: 0.45),
+                                                    size: 24,
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    'Foto ${index + 1}',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: const Color(
+                                                        0xFFFF4D6D,
+                                                      ).withValues(alpha: 0.6),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
                           ),
                         ],
                       ),
