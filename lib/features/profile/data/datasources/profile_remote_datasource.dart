@@ -1,8 +1,15 @@
+import 'dart:typed_data';
+
 import '../../../../core/network/api_client.dart';
 
 class ProfileRemoteDatasource {
   Future<Map<String, dynamic>> getMyProfile() async {
     final res = await ApiClient.get('/profile/me');
+    return res['data'] as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getUserProfile(int userId) async {
+    final res = await ApiClient.get('/profile/$userId');
     return res['data'] as Map<String, dynamic>;
   }
 
@@ -25,5 +32,19 @@ class ProfileRemoteDatasource {
         'interests': interests,
       },
     );
+  }
+
+  Future<String> uploadProfilePhoto({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final res = await ApiClient.postMultipart(
+      '/profile/photo',
+      fieldName: 'photo',
+      bytes: bytes,
+      filename: filename,
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    return data['photo_url'] as String;
   }
 }

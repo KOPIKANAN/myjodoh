@@ -8,12 +8,18 @@ class AuthRemoteDatasource {
   // 1. Register ke MySQL
   Future<Map<String, dynamic>> register({
     required String name,
+    String? username,
     required String email,
     required String password,
   }) async {
     final response = await ApiClient.post(
       '/auth/register',
-      body: {'name': name, 'email': email, 'password': password},
+      body: {
+        'name': name,
+        if (username != null && username.isNotEmpty) 'username': username,
+        'email': email,
+        'password': password,
+      },
       withAuth: false,
     );
 
@@ -40,8 +46,9 @@ class AuthRemoteDatasource {
     return response;
   }
 
-  // 3. Lengkapi Profil & Tag Minat
+  // 3. Lengkapi Profil, Username & Tag Minat
   Future<void> completeProfile({
+    String? username,
     required int age,
     required String gender,
     required String city,
@@ -51,6 +58,7 @@ class AuthRemoteDatasource {
     await ApiClient.put(
       '/auth/complete-profile',
       body: {
+        if (username != null && username.isNotEmpty) 'username': username,
         'age': age,
         'gender': gender,
         'city': city,

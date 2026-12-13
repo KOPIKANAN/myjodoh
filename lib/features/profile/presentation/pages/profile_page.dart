@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../auth/data/datasources/auth_remote_datasource.dart';
 import '../../../auth/presentation/pages/login_page.dart';
@@ -16,6 +17,8 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   String _userName = 'Memuat...';
   String _username = '';
+  String? _photoUrl;
+  bool _isUploadingPhoto = false;
   String _gender = '-';
   String _city = '-';
   int _ageNum = 20;
@@ -27,6 +30,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   final _profileDatasource = ProfileRemoteDatasource();
   final _authDatasource = AuthRemoteDatasource();
+  final _picker = ImagePicker();
 
   final List<String> _allInterests = [
     'Kopi',
@@ -60,6 +64,7 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() {
         _userName = data['name'] ?? 'Pengguna MyJodoh';
         _username = rawUsername;
+        _photoUrl = data['photo_url']?.toString();
         _gender = data['gender'] ?? 'Belum diatur';
         _ageNum = data['age'] ?? 20;
         _age = data['age'] != null ? '${data['age']} tahun' : '-';
@@ -74,6 +79,54 @@ class _ProfilePageState extends State<ProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    if (_isUploadingPhoto) return;
+
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+
+      setState(() => _isUploadingPhoto = true);
+
+      final bytes = await picked.readAsBytes();
+      final filename = picked.name.isNotEmpty ? picked.name : 'profile.jpg';
+
+      final newUrl = await _profileDatasource.uploadProfilePhoto(
+        bytes: bytes,
+        filename: filename,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = newUrl;
+        _isUploadingPhoto = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto profil berhasil diperbarui!'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Color(0xFFFF4D6D),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.red.shade600,
         ),
       );
@@ -444,6 +497,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final hasPhoto = _photoUrl != null && _photoUrl!.isNotEmpty;
+
     return Container(
       width: double.infinity,
       height: double.infinity,
@@ -474,46 +529,59 @@ class _ProfilePageState extends State<ProfilePage> {
                       Column(
                         children: [
                           // 1. FOTO PROFIL BULAT DI TENGAH + BADGE VERIFIKASI
-                          Stack(
-                            alignment: Alignment.bottomRight,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFFFF4D6D)
-                                          .withValues(alpha: 0.2),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ],
+                          GestureDetector(
+                            onTap: _pickAndUploadPhoto,
+                            child: Stack(
+                              alignment: Alignment.bottomRight,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFFFF4D6D)
+                                            .withValues(alpha: 0.2),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: CircleAvatar(
+                                    radius: 48,
+                                    backgroundColor: const Color(0xFFFF758F),
+                                    backgroundImage: hasPhoto
+                                        ? NetworkImage(_photoUrl!)
+                                        : null,
+                                    child: _isUploadingPhoto
+                                        ? const CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 3,
+                                          )
+                                        : (!hasPhoto
+                                              ? const Icon(
+                                                  Icons.person_rounded,
+                                                  size: 54,
+                                                  color: Colors.white,
+                                                )
+                                              : null),
+                                  ),
                                 ),
-                                child: const CircleAvatar(
-                                  radius: 48,
-                                  backgroundColor: Color(0xFFFF758F),
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    size: 54,
+                                Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFF4D6D),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.verified_rounded,
+                                    size: 16,
                                     color: Colors.white,
                                   ),
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFFF4D6D),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.verified_rounded,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
 
                           const SizedBox(height: 12),
@@ -646,8 +714,10 @@ class _ProfilePageState extends State<ProfilePage> {
                               Expanded(
                                 child: _buildQuickActionButton(
                                   icon: Icons.add_a_photo_rounded,
-                                  label: 'Pasang Foto',
-                                  onTap: () => _showComingSoon('Pasang Foto'),
+                                  label: _isUploadingPhoto
+                                      ? 'Mengunggah...'
+                                      : 'Pasang Foto',
+                                  onTap: _pickAndUploadPhoto,
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -808,7 +878,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                         ),
                                         child: InkWell(
                                           onTap: () =>
-                                              _showComingSoon('Pasang Foto'),
+                                              _showComingSoon('Galeri Foto'),
                                           borderRadius: BorderRadius.circular(
                                             14,
                                           ),

@@ -16,6 +16,7 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _authDatasource = AuthRemoteDatasource();
@@ -24,6 +25,7 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -34,8 +36,14 @@ class _RegisterPageState extends State<RegisterPage> {
 
     setState(() => _isLoading = true);
     try {
+      final cleanUsername = _usernameController.text
+          .replaceAll('@', '')
+          .trim()
+          .toLowerCase();
+
       await _authDatasource.register(
         name: _nameController.text.trim(),
+        username: cleanUsername,
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
@@ -43,7 +51,10 @@ class _RegisterPageState extends State<RegisterPage> {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const CompleteProfilePage()),
+        MaterialPageRoute(
+          builder: (context) =>
+              CompleteProfilePage(initialUsername: cleanUsername),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -126,6 +137,15 @@ class _RegisterPageState extends State<RegisterPage> {
                       prefixIcon: Icons.person_outline,
                       validator: (val) =>
                           Validators.validateRequired(val, 'Nama'),
+                    ),
+                    const SizedBox(height: 16),
+                    CustomTextField(
+                      controller: _usernameController,
+                      label: 'Username (@)',
+                      hint: 'contoh: rey_21',
+                      prefixIcon: Icons.alternate_email_rounded,
+                      validator: (val) =>
+                          Validators.validateRequired(val, 'Username'),
                     ),
                     const SizedBox(height: 16),
                     CustomTextField(

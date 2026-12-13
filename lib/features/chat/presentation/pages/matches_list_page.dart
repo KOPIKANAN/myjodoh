@@ -103,6 +103,7 @@ class _MatchesListPageState extends State<MatchesListPage> {
     final targetId = user['id'] as int;
     final name = user['name']?.toString() ?? 'Pengguna';
     final city = user['city']?.toString() ?? 'Online';
+    final photoUrl = user['photoUrl']?.toString();
 
     try {
       int? matchId = user['matchId'] as int?;
@@ -114,9 +115,11 @@ class _MatchesListPageState extends State<MatchesListPage> {
         MaterialPageRoute(
           builder: (context) => ChatRoomPage(
             matchId: matchId,
+            partnerId: targetId,
             title: name,
             subtitle: city,
             avatarColor: const Color(0xFFFF4D6D),
+            avatarUrl: photoUrl,
             isGroup: false,
           ),
         ),
@@ -134,6 +137,27 @@ class _MatchesListPageState extends State<MatchesListPage> {
         ),
       );
     }
+  }
+
+  Widget _buildUserAvatar({
+    required double radius,
+    required Color bgColor,
+    String? photoUrl,
+    bool isGroup = false,
+  }) {
+    final hasPhoto = !isGroup && photoUrl != null && photoUrl.trim().isNotEmpty;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: bgColor,
+      backgroundImage: hasPhoto ? NetworkImage(photoUrl) : null,
+      child: !hasPhoto
+          ? Icon(
+              isGroup ? Icons.groups_rounded : Icons.person_rounded,
+              color: Colors.white,
+              size: radius * 1.05,
+            )
+          : null,
+    );
   }
 
   void _showAddFriendDialog() {
@@ -258,16 +282,12 @@ class _MatchesListPageState extends State<MatchesListPage> {
                                 final bool isFriend = u['isFriend'] == true;
                                 return Row(
                                   children: [
-                                    CircleAvatar(
+                                    _buildUserAvatar(
                                       radius: 20,
-                                      backgroundColor:
+                                      bgColor:
                                           _avatarPalette[idx %
                                               _avatarPalette.length],
-                                      child: const Icon(
-                                        Icons.person_rounded,
-                                        color: Colors.white,
-                                        size: 20,
-                                      ),
+                                      photoUrl: u['photoUrl']?.toString(),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
@@ -808,16 +828,13 @@ class _MatchesListPageState extends State<MatchesListPage> {
                                         ),
                                         child: Row(
                                           children: [
-                                            CircleAvatar(
+                                            _buildUserAvatar(
                                               radius: 22,
-                                              backgroundColor:
+                                              bgColor:
                                                   _avatarPalette[idx %
                                                       _avatarPalette.length],
-                                              child: const Icon(
-                                                Icons.person_rounded,
-                                                color: Colors.white,
-                                                size: 22,
-                                              ),
+                                              photoUrl: u['photoUrl']
+                                                  ?.toString(),
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(
@@ -921,12 +938,15 @@ class _MatchesListPageState extends State<MatchesListPage> {
                                     final index = entry.key;
                                     final chat = entry.value;
                                     final matchId = chat['matchId'] as int?;
+                                    final partnerId = chat['partnerId'] as int?;
                                     final partnerName =
                                         chat['partnerName']?.toString() ??
                                         'Pengguna';
                                     final partnerCity =
                                         chat['partnerCity']?.toString() ??
                                         'Online';
+                                    final partnerPhoto = chat['partnerPhoto']
+                                        ?.toString();
                                     final lastMsg =
                                         chat['lastMessage']?.toString() ??
                                         'Baru saja match! Sapa sekarang 👋';
@@ -941,10 +961,12 @@ class _MatchesListPageState extends State<MatchesListPage> {
                                       child: _buildChatTile(
                                         context: context,
                                         matchId: matchId,
+                                        partnerId: partnerId,
                                         title: partnerName,
                                         subtitle: lastMsg,
                                         time: 'Match',
                                         avatarColor: avatarColor,
+                                        avatarUrl: partnerPhoto,
                                         isGroup: false,
                                         roomSubtitle: partnerCity,
                                       ),
@@ -1189,12 +1211,14 @@ class _MatchesListPageState extends State<MatchesListPage> {
   Widget _buildChatTile({
     required BuildContext context,
     int? matchId,
+    int? partnerId,
     int? communityId,
     bool isJoined = true,
     required String title,
     required String subtitle,
     required String time,
     required Color avatarColor,
+    String? avatarUrl,
     required bool isGroup,
     required String roomSubtitle,
     bool isOwner = false,
@@ -1207,11 +1231,13 @@ class _MatchesListPageState extends State<MatchesListPage> {
           MaterialPageRoute(
             builder: (context) => ChatRoomPage(
               matchId: matchId,
+              partnerId: partnerId,
               communityId: communityId,
               isJoined: isJoined,
               title: title,
               subtitle: roomSubtitle,
               avatarColor: avatarColor,
+              avatarUrl: avatarUrl,
               isGroup: isGroup,
             ),
           ),
@@ -1240,14 +1266,11 @@ class _MatchesListPageState extends State<MatchesListPage> {
         ),
         child: Row(
           children: [
-            CircleAvatar(
+            _buildUserAvatar(
               radius: 26,
-              backgroundColor: avatarColor,
-              child: Icon(
-                isGroup ? Icons.groups_rounded : Icons.person_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
+              bgColor: avatarColor,
+              photoUrl: avatarUrl,
+              isGroup: isGroup,
             ),
             const SizedBox(width: 14),
             Expanded(

@@ -84,4 +84,12 @@ class ChatRemoteDatasource {
     );
     return res['data'] as Map<String, dynamic>;
   }
+
+  Future<void> deleteMessage(int messageId) async {
+    await ApiClient.delete('/chat/messages/$messageId');
+  }
+
+  Future<void> deleteChatRoom(int matchId) async {
+    await ApiClient.delete('/chat/matches/$matchId');
+  }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,11 +8,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/config/constants.dart';
 
 class ApiClient {
-  static Future<Map<String, String>> _getHeaders({bool withAuth = true}) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
+  static Future<Map<String, dynamic>> delete(
+    String endpoint, {
+    bool withAuth = true,
+  }) async {
+    final url = Uri.parse('${AppConstants.baseUrl}$endpoint');
+    final response = await http.delete(
+      url,
+      headers: await _getHeaders(withAuth: withAuth),
+    );
+    return _processResponse(response);
+  }
+
+  static Future<Map<String, String>> _getHeaders({
+    bool withAuth = true,
+    bool isJson = true,
+  }) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    if (isJson) {
+      headers['Content-Type'] = 'application/json';
+    }
     if (withAuth) {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
@@ -59,6 +75,27 @@ class ApiClient {
       headers: await _getHeaders(withAuth: withAuth),
       body: body != null ? jsonEncode(body) : null,
     );
+    return _processResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> postMultipart(
+    String endpoint, {
+    required String fieldName,
+    required Uint8List bytes,
+    required String filename,
+    bool withAuth = true,
+  }) async {
+    final url = Uri.parse('${AppConstants.baseUrl}$endpoint');
+    final request = http.MultipartRequest('POST', url);
+    request.headers.addAll(
+      await _getHeaders(withAuth: withAuth, isJson: false),
+    );
+    request.files.add(
+      http.MultipartFile.fromBytes(fieldName, bytes, filename: filename),
+    );
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
     return _processResponse(response);
   }
 

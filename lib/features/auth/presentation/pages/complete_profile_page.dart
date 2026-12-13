@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../../core/utils/validators.dart';
 import '../../../../../core/widgets/custom_button.dart';
 import '../../../../../core/widgets/custom_textfield.dart';
 import '../../../discovery/presentation/pages/main_navigation_page.dart';
+import '../../../profile/data/datasources/profile_remote_datasource.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 
 class CompleteProfilePage extends StatefulWidget {
-  const CompleteProfilePage({super.key});
+  final String? initialUsername;
+
+  const CompleteProfilePage({super.key, this.initialUsername});
 
   @override
   State<CompleteProfilePage> createState() => _CompleteProfilePageState();
@@ -15,14 +19,19 @@ class CompleteProfilePage extends StatefulWidget {
 
 class _CompleteProfilePageState extends State<CompleteProfilePage> {
   final _formKey = GlobalKey<FormState>();
+  final _usernameController = TextEditingController();
   final _cityController = TextEditingController();
   final _bioController = TextEditingController();
   final _authDatasource = AuthRemoteDatasource();
+  final _profileDatasource = ProfileRemoteDatasource();
+  final _picker = ImagePicker();
+
   bool _isLoading = false;
+  bool _isUploadingPhoto = false;
+  String? _photoUrl;
 
   String _selectedGender = 'Pria';
   DateTime? _birthDate;
-  bool _hasPhoto = false;
 
   final List<String> _availableInterests = [
     'Kopi',
@@ -41,10 +50,56 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
   final Set<String> _selectedInterests = {'Kopi', 'Traveling'};
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialUsername != null && widget.initialUsername!.isNotEmpty) {
+      _usernameController.text = widget.initialUsername!.replaceAll('@', '');
+    }
+  }
+
+  @override
   void dispose() {
+    _usernameController.dispose();
     _cityController.dispose();
     _bioController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    if (_isUploadingPhoto) return;
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+
+      setState(() => _isUploadingPhoto = true);
+      final bytes = await picked.readAsBytes();
+      final filename = picked.name.isNotEmpty ? picked.name : 'profile.jpg';
+
+      final newUrl = await _profileDatasource.uploadProfilePhoto(
+        bytes: bytes,
+        filename: filename,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = newUrl;
+        _isUploadingPhoto = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
+    }
   }
 
   Future<void> _pickBirthDate() async {
@@ -128,6 +183,10 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       setState(() => _isLoading = true);
       try {
         await _authDatasource.completeProfile(
+          username: _usernameController.text
+              .replaceAll('@', '')
+              .trim()
+              .toLowerCase(),
           age: _calculateAge(),
           gender: _selectedGender,
           city: _cityController.text.trim(),
@@ -159,6 +218,8 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final hasPhoto = _photoUrl != null && _photoUrl!.isNotEmpty;
+
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -198,10 +259,10 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                   ),
                   const SizedBox(height: 24),
 
-                  // 1. Foto Profil Placeholder Interaktif
+                  // 1. Foto Profil (Langsung Upload ke Backend)
                   Center(
                     child: GestureDetector(
-                      onTap: () => setState(() => _hasPhoto = !_hasPhoto),
+                      onTap: _pickAndUploadPhoto,
                       child: Stack(
                         children: [
                           Container(
@@ -223,14 +284,26 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                                 ),
                               ],
                             ),
-                            child: Icon(
-                              _hasPhoto
-                                  ? Icons.face_retouching_natural_rounded
-                                  : Icons.person_rounded,
-                              size: 54,
-                              color: _hasPhoto
-                                  ? const Color(0xFFFF4D6D)
-                                  : Colors.grey.shade400,
+                            child: ClipOval(
+                              child: _isUploadingPhoto
+                                  ? const Center(
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xFFFF4D6D),
+                                        strokeWidth: 2.8,
+                                      ),
+                                    )
+                                  : hasPhoto
+                                  ? Image.network(
+                                      _photoUrl!,
+                                      fit: BoxFit.cover,
+                                      width: 110,
+                                      height: 110,
+                                    )
+                                  : Icon(
+                                      Icons.person_rounded,
+                                      size: 54,
+                                      color: Colors.grey.shade400,
+                                    ),
                             ),
                           ),
                           Positioned(
@@ -255,7 +328,18 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                   ),
                   const SizedBox(height: 24),
 
-                  // 2. Pilihan Jenis Kelamin
+                  // 2. Username (@)
+                  CustomTextField(
+                    controller: _usernameController,
+                    label: 'Username (@)',
+                    hint: 'contoh: rey_21',
+                    prefixIcon: Icons.alternate_email_rounded,
+                    validator: (val) =>
+                        Validators.validateRequired(val, 'Username'),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // 3. Pilihan Jenis Kelamin
                   const Text(
                     'Saya adalah',
                     style: TextStyle(
@@ -276,7 +360,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                   ),
                   const SizedBox(height: 18),
 
-                  // 3. Tanggal Lahir
+                  // 4. Tanggal Lahir
                   const Text(
                     'Tanggal Lahir',
                     style: TextStyle(
@@ -327,7 +411,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
 
                   const SizedBox(height: 18),
 
-                  // 4. Kota Domisili
+                  // 5. Kota Domisili
                   CustomTextField(
                     controller: _cityController,
                     label: 'Kota Domisili',
@@ -338,7 +422,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 5. Bio Singkat
+                  // 6. Bio Singkat
                   CustomTextField(
                     controller: _bioController,
                     label: 'Bio Singkat',
@@ -348,7 +432,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                   ),
                   const SizedBox(height: 20),
 
-                  // 6. Minat & Hobi
+                  // 7. Minat & Hobi
                   const Text(
                     'Minat & Hobi',
                     style: TextStyle(

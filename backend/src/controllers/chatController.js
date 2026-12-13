@@ -195,3 +195,67 @@ exports.addFriendByUserId = async (req, res) => {
     res.status(500).json({ status: 'error', message: err.message });
   }
 };
+
+// 6. HAPUS SATU PESAN TERTENTU (Hanya pengirim pesan yang bisa menghapus)
+exports.deleteMessage = async (req, res) => {
+  const userId = req.user.id;
+  const { messageId } = req.params;
+
+  try {
+    const [rows] = await db.query(
+      'SELECT sender_id FROM messages WHERE id = ?',
+      [messageId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'Pesan tidak ditemukan' });
+    }
+
+    if (Number(rows[0].sender_id) !== Number(userId)) {
+      return res.status(403).json({
+        status: 'error',
+        message: 'Kamu hanya bisa menghapus pesanmu sendiri',
+      });
+    }
+
+    await db.query('DELETE FROM messages WHERE id = ?', [messageId]);
+
+    res.json({
+      status: 'success',
+      message: 'Pesan berhasil dihapus',
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+};
+
+// 7. HAPUS SELURUH OBROLAN / MATCH (Bersihkan isi pesan atau hapus match)
+exports.deleteChatRoom = async (req, res) => {
+  const userId = req.user.id;
+  const { matchId } = req.params;
+
+  try {
+    const [matches] = await db.query(
+      'SELECT id FROM matches WHERE id = ? AND (user1_id = ? OR user2_id = ?)',
+      [matchId, userId, userId]
+    );
+
+    if (matches.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Ruang obrolan tidak ditemukan',
+      });
+    }
+
+    // Hapus seluruh pesan dan data match terkait
+    await db.query('DELETE FROM messages WHERE match_id = ?', [matchId]);
+    await db.query('DELETE FROM matches WHERE id = ?', [matchId]);
+
+    res.json({
+      status: 'success',
+      message: 'Obrolan berhasil dihapus',
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+};
