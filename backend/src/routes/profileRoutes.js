@@ -33,6 +33,7 @@ const upload = multer({
 router.get('/me', verifyToken, profileController.getMyProfile);
 router.put('/update', verifyToken, profileController.updateProfile);
 router.post('/photo', verifyToken, upload.single('photo'), profileController.uploadPhoto);
+router.post('/gallery', verifyToken, upload.single('photo'), profileController.uploadGalleryPhoto);
 router.get('/:userId', verifyToken, profileController.getUserProfileById);
 
 module.exports = router;

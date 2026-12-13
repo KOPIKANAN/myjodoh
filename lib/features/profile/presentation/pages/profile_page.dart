@@ -19,6 +19,8 @@ class _ProfilePageState extends State<ProfilePage> {
   String _username = '';
   String? _photoUrl;
   bool _isUploadingPhoto = false;
+  bool _isUploadingGallery = false;
+  List<String> _galleryPhotos = [];
   String _gender = '-';
   String _city = '-';
   int _ageNum = 20;
@@ -65,6 +67,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _userName = data['name'] ?? 'Pengguna MyJodoh';
         _username = rawUsername;
         _photoUrl = data['photo_url']?.toString();
+        _galleryPhotos = List<String>.from(data['gallery'] ?? []);
         _gender = data['gender'] ?? 'Belum diatur';
         _ageNum = data['age'] ?? 20;
         _age = data['age'] != null ? '${data['age']} tahun' : '-';
@@ -123,6 +126,59 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red.shade600,
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickAndUploadGalleryPhoto() async {
+    if (_isUploadingGallery) return;
+
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1000,
+        maxHeight: 1000,
+        imageQuality: 82,
+      );
+      if (picked == null) return;
+
+      final wasFull = _galleryPhotos.length >= 3;
+      setState(() => _isUploadingGallery = true);
+
+      final bytes = await picked.readAsBytes();
+      final filename = picked.name.isNotEmpty ? picked.name : 'gallery.jpg';
+
+      final updatedList = await _profileDatasource.uploadGalleryPhoto(
+        bytes: bytes,
+        filename: filename,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _galleryPhotos = updatedList;
+        _isUploadingGallery = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            wasFull
+                ? 'Foto baru ditambahkan & foto paling lama otomatis diganti!'
+                : 'Foto berhasil ditambahkan ke Galeri!',
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFFF4D6D),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingGallery = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceAll('Exception: ', '')),
@@ -484,17 +540,6 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _showComingSoon(String featureName) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Fitur $featureName siap dihubungkan'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFFFF4D6D),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final hasPhoto = _photoUrl != null && _photoUrl!.isNotEmpty;
@@ -827,7 +872,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                           const SizedBox(height: 16),
 
-                          // 6. KARTU GALERI FOTO SAYA
+                          // 6. KARTU GALERI FOTO SAYA (MAKS 3 FOTO, URUT KIRI KE KANAN, FIFO)
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.all(18),
@@ -850,20 +895,70 @@ class _ProfilePageState extends State<ProfilePage> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text(
-                                      'Galeri Foto',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFFFF4D6D),
-                                      ),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Galeri Foto',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFFFF4D6D),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Maks. 3 Foto (${_galleryPhotos.length}/3)',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.grey.shade500,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    Text(
-                                      'Maks. 3 Foto',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.grey.shade500,
+                                    ElevatedButton.icon(
+                                      onPressed: _isUploadingGallery
+                                          ? null
+                                          : _pickAndUploadGalleryPhoto,
+                                      icon: _isUploadingGallery
+                                          ? const SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.add_photo_alternate_rounded,
+                                              size: 16,
+                                            ),
+                                      label: Text(
+                                        _isUploadingGallery
+                                            ? 'Mengunggah...'
+                                            : 'Tambah Foto',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFFFF4D6D,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -871,49 +966,108 @@ class _ProfilePageState extends State<ProfilePage> {
                                 const SizedBox(height: 12),
                                 Row(
                                   children: List.generate(3, (index) {
+                                    final hasSlotPhoto =
+                                        index < _galleryPhotos.length;
+                                    final slotUrl = hasSlotPhoto
+                                        ? _galleryPhotos[index]
+                                        : null;
+
                                     return Expanded(
                                       child: Padding(
                                         padding: EdgeInsets.only(
                                           right: index < 2 ? 10 : 0,
                                         ),
-                                        child: InkWell(
-                                          onTap: () =>
-                                              _showComingSoon('Galeri Foto'),
-                                          borderRadius: BorderRadius.circular(
-                                            14,
+                                        child: Container(
+                                          height: 105,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFFF0F3),
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            border: Border.all(
+                                              color: const Color(0xFFFFB3C1),
+                                              style: BorderStyle.solid,
+                                            ),
                                           ),
-                                          child: Container(
-                                            height: 92,
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFFFF0F3),
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              border: Border.all(
-                                                color: const Color(0xFFFFB3C1),
-                                                style: BorderStyle.solid,
-                                              ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              13,
                                             ),
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                const Icon(
-                                                  Icons
-                                                      .add_photo_alternate_outlined,
-                                                  color: Color(0xFFFF4D6D),
-                                                  size: 24,
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  'Foto ${index + 1}',
-                                                  style: const TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Color(0xFFFF4D6D),
+                                            child: hasSlotPhoto
+                                                ? Stack(
+                                                    fit: StackFit.expand,
+                                                    children: [
+                                                      Image.network(
+                                                        slotUrl!,
+                                                        fit: BoxFit.cover,
+                                                      ),
+                                                      Positioned(
+                                                        bottom: 5,
+                                                        left: 6,
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 6,
+                                                                vertical: 2,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: Colors.black
+                                                                .withValues(
+                                                                  alpha: 0.55,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                          child: Text(
+                                                            'Foto ${index + 1}',
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  color: Colors
+                                                                      .white,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  )
+                                                : Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.image_outlined,
+                                                        color:
+                                                            const Color(
+                                                              0xFFFF4D6D,
+                                                            ).withValues(
+                                                              alpha: 0.6,
+                                                            ),
+                                                        size: 24,
+                                                      ),
+                                                      const SizedBox(height: 4),
+                                                      Text(
+                                                        'Foto ${index + 1}',
+                                                        style: TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              const Color(
+                                                                0xFFFF4D6D,
+                                                              ).withValues(
+                                                                alpha: 0.7,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                ),
-                                              ],
-                                            ),
                                           ),
                                         ),
                                       ),

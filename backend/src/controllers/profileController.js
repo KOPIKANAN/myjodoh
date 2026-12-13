@@ -2,14 +2,26 @@ const db = require('../config/db');
 const fs = require('fs');
 const path = require('path');
 
+// Helper: Pastikan tabel user_photos tersedia
+async function ensureGalleryTable() {
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS user_photos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      photo_url VARCHAR(500) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_user_photos_user_id (user_id)
+    )
+  `);
+}
+
 // Helper: Hapus file foto lama di disk jika ada
 function deleteOldPhotoFile(oldPhotoUrl) {
   if (!oldPhotoUrl) return;
   try {
-    // Ekstrak path relatif setelah '/uploads/'
     const idx = oldPhotoUrl.indexOf('/uploads/');
     if (idx === -1) return;
-    const relativePath = oldPhotoUrl.substring(idx + 1); // contoh: uploads/profiles/user_1_123.jpg
+    const relativePath = oldPhotoUrl.substring(idx + 1);
     const fullPath = path.join(__dirname, '../../', relativePath);
 
     if (fs.existsSync(fullPath)) {
@@ -25,6 +37,8 @@ exports.getMyProfile = async (req, res) => {
   const userId = req.user.id;
 
   try {
+    await ensureGalleryTable();
+
     const [rows] = await db.query(
       'SELECT id, name, username, email, age, gender, city, bio, photo_url FROM users WHERE id = ?',
       [userId]
@@ -39,6 +53,12 @@ exports.getMyProfile = async (req, res) => {
       [userId]
     );
 
+    // Urut dari paling lama ke paling baru (kiri -> kanan)
+    const [photos] = await db.query(
+      'SELECT id, photo_url FROM user_photos WHERE user_id = ? ORDER BY id ASC LIMIT 3',
+      [userId]
+    );
+
     const user = rows[0];
     res.json({
       status: 'success',
@@ -46,6 +66,7 @@ exports.getMyProfile = async (req, res) => {
         ...user,
         username: user.username || `user_${user.id}`,
         interests: interests.map((i) => i.tag_name),
+        gallery: photos.map((p) => p.photo_url),
       },
     });
   } catch (err) {
@@ -116,7 +137,7 @@ exports.updateProfile = async (req, res) => {
   }
 };
 
-// 3. UPLOAD / GANTI FOTO PROFIL (OTOMATIS HAPUS FOTO LAMA)
+// 3. UPLOAD / GANTI FOTO PROFIL UTAMA (OTOMATIS HAPUS FOTO LAMA)
 exports.uploadPhoto = async (req, res) => {
   const userId = req.user.id;
 
@@ -125,18 +146,14 @@ exports.uploadPhoto = async (req, res) => {
   }
 
   try {
-    // Ambil photo_url lama sebelum ditimpa
     const [rows] = await db.query('SELECT photo_url FROM users WHERE id = ?', [userId]);
     const oldPhotoUrl = rows[0]?.photo_url;
 
-    // Buat URL foto baru
     const baseUrl = `${req.protocol}://${req.get('host')}`;
     const newPhotoUrl = `${baseUrl}/uploads/profiles/${req.file.filename}`;
 
-    // Simpan URL foto baru ke database
     await db.query('UPDATE users SET photo_url = ? WHERE id = ?', [newPhotoUrl, userId]);
 
-    // Hapus file fisik foto lama agar penyimpanan tetap hemat
     if (oldPhotoUrl && oldPhotoUrl !== newPhotoUrl) {
       deleteOldPhotoFile(oldPhotoUrl);
     }
@@ -147,7 +164,6 @@ exports.uploadPhoto = async (req, res) => {
       data: { photo_url: newPhotoUrl },
     });
   } catch (err) {
-    // Jika gagal update DB, hapus file baru yang terlanjur terupload
     if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
@@ -155,11 +171,69 @@ exports.uploadPhoto = async (req, res) => {
   }
 };
 
-// 4. AMBIL PROFIL USER LAIN BERDASARKAN ID (Saat AppBar Chat diklik)
+// 4. TAMBAH FOTO GALERI (MAKS 3 FOTO, URUT KIRI KE KANAN, PALING LAMA OTOMATIS DIHAPUS)
+exports.uploadGalleryPhoto = async (req, res) => {
+  const userId = req.user.id;
+
+  if (!req.file) {
+    return res.status(400).json({ status: 'error', message: 'File foto tidak ditemukan' });
+  }
+
+  try {
+    await ensureGalleryTable();
+
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const newPhotoUrl = `${baseUrl}/uploads/profiles/${req.file.filename}`;
+
+    // Simpan foto baru di urutan paling akhir (kanan)
+    await db.query(
+      'INSERT INTO user_photos (user_id, photo_url) VALUES (?, ?)',
+      [userId, newPhotoUrl]
+    );
+
+    // Ambil semua foto milik user urut dari paling lama (id ASC)
+    const [photos] = await db.query(
+      'SELECT id, photo_url FROM user_photos WHERE user_id = ? ORDER BY id ASC',
+      [userId]
+    );
+
+    // Jika lebih dari 3, hapus foto paling lama (index terdepan) dari DB & disk
+    if (photos.length > 3) {
+      const toDelete = photos.slice(0, photos.length - 3);
+      for (const old of toDelete) {
+        await db.query('DELETE FROM user_photos WHERE id = ?', [old.id]);
+        deleteOldPhotoFile(old.photo_url);
+      }
+    }
+
+    // Ambil 3 foto terbaru setelah pergeseran (kiri -> kanan)
+    const [updatedPhotos] = await db.query(
+      'SELECT photo_url FROM user_photos WHERE user_id = ? ORDER BY id ASC LIMIT 3',
+      [userId]
+    );
+
+    res.json({
+      status: 'success',
+      message: 'Foto galeri berhasil ditambahkan',
+      data: {
+        gallery: updatedPhotos.map((p) => p.photo_url),
+      },
+    });
+  } catch (err) {
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+};
+
+// 5. AMBIL PROFIL USER LAIN BERDASARKAN ID (Saat AppBar Chat diklik)
 exports.getUserProfileById = async (req, res) => {
   const { userId } = req.params;
 
   try {
+    await ensureGalleryTable();
+
     const [rows] = await db.query(
       'SELECT id, name, username, age, gender, city, bio, photo_url FROM users WHERE id = ?',
       [userId]
@@ -174,6 +248,11 @@ exports.getUserProfileById = async (req, res) => {
       [userId]
     );
 
+    const [photos] = await db.query(
+      'SELECT photo_url FROM user_photos WHERE user_id = ? ORDER BY id ASC LIMIT 3',
+      [userId]
+    );
+
     const user = rows[0];
     res.json({
       status: 'success',
@@ -181,6 +260,7 @@ exports.getUserProfileById = async (req, res) => {
         ...user,
         username: user.username || `user_${user.id}`,
         interests: interests.map((i) => i.tag_name),
+        gallery: photos.map((p) => p.photo_url),
       },
     });
   } catch (err) {

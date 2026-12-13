@@ -47,4 +47,18 @@ class ProfileRemoteDatasource {
     final data = res['data'] as Map<String, dynamic>;
     return data['photo_url'] as String;
   }
+
+  Future<List<String>> uploadGalleryPhoto({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final res = await ApiClient.postMultipart(
+      '/profile/gallery',
+      fieldName: 'photo',
+      bytes: bytes,
+      filename: filename,
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    return List<String>.from(data['gallery'] ?? []);
+  }
 }
